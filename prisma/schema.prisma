@@ -9,8 +9,8 @@ datasource db {
 
 enum UserRole {
   USER
-  REVIEWER
   ADMIN
+  SUPER_ADMIN
 }
 
 enum Semester {

@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/lib/password";
 
 const prisma = new PrismaClient();
 
@@ -369,6 +370,16 @@ async function main() {
       description: "普通用户每日默认组题导出次数上限",
     },
     {
+      key: "admin_daily_download_limit",
+      valueJson: { limit: 20 },
+      description: "普通管理员每日默认下载资料次数上限",
+    },
+    {
+      key: "admin_daily_export_limit",
+      valueJson: { limit: 10 },
+      description: "普通管理员每日默认组题导出次数上限",
+    },
+    {
       key: "ai_enabled",
       valueJson: { enabled: false },
       description: "是否启用阿里云百炼 AI 审核与辅助功能",
@@ -398,6 +409,54 @@ async function main() {
       },
     });
   }
+
+  // 7. 默认测试角色账号（幂等创建，不覆盖已修改密码）
+  const superAdminHash = await hashPassword("Admin123456");
+  await prisma.user.upsert({
+    where: { email: "admin@qut.edu.cn" },
+    update: {
+      role: "SUPER_ADMIN",
+      schoolId: qut.id,
+      campusId: huangdao.id,
+      majorId: seMajor.id,
+      isActive: true,
+    },
+    create: {
+      email: "admin@qut.edu.cn",
+      passwordHash: superAdminHash,
+      nickname: "超级管理员",
+      role: "SUPER_ADMIN",
+      schoolId: qut.id,
+      campusId: huangdao.id,
+      majorId: seMajor.id,
+    },
+  });
+
+  const managerHash = await hashPassword("Manager123");
+  await prisma.user.upsert({
+    where: { email: "manager@qut.edu.cn" },
+    update: {
+      role: "ADMIN",
+      schoolId: qut.id,
+      campusId: huangdao.id,
+      majorId: seMajor.id,
+      isActive: true,
+    },
+    create: {
+      email: "manager@qut.edu.cn",
+      passwordHash: managerHash,
+      nickname: "普通管理员",
+      role: "ADMIN",
+      schoolId: qut.id,
+      campusId: huangdao.id,
+      majorId: seMajor.id,
+    },
+  });
+
+  // 清理旧版测试账号 reviewer@qut.edu.cn（若存在）
+  await prisma.user.deleteMany({
+    where: { email: "reviewer@qut.edu.cn" },
+  });
 
   console.log(
     `[seed] 完成：已初始化 ${qut.name}（3个校区、软件工程专业、${SEED_COURSES.length} 门课程及默认系统配置）。`

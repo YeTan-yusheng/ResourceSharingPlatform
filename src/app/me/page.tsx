@@ -1,5 +1,6 @@
-import { User } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { LogIn, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,27 +8,71 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProfilePanel } from "@/components/me/profile-panel";
+import type { AuthSchoolOption } from "@/components/auth/register-form";
+import { getCurrentUser, getUserDailyQuota } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
-export default function MePage() {
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5 text-[var(--primary)]" />
-              个人中心与打赏鸣谢
-            </CardTitle>
-            <Badge variant="secondary">建设中</Badge>
-          </div>
-          <CardDescription>
-            即将提供邮箱注册登录、当日下载与导出剩余额度展示、我的上传/批注笔记/错题本入口，以及赞助鸣谢与账单公示。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-xs text-[var(--muted-foreground)]">
-          登录后可同步个人批注、笔记、错题记录与每日下载配额。
-        </CardContent>
-      </Card>
-    </div>
-  );
+export const dynamic = "force-dynamic";
+
+export default async function MePage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <div className="py-4">
+        <Card className="mx-auto max-w-md">
+          <CardHeader>
+            <CardTitle className="text-lg">个人中心</CardTitle>
+            <CardDescription>
+              登录后可查看今日下载与组题导出额度、管理我的上传与批注笔记、同步错题本。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2.5 sm:flex-row">
+            <Link href="/login" className="flex-1">
+              <Button className="w-full gap-1.5">
+                <LogIn className="h-4 w-4" />
+                立即登录
+              </Button>
+            </Link>
+            <Link href="/register" className="flex-1">
+              <Button variant="outline" className="w-full gap-1.5">
+                <UserPlus className="h-4 w-4" />
+                注册账号
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const [quota, schoolRows] = await Promise.all([
+    getUserDailyQuota(user.id, user.role, user.dailyDownloadBonus),
+    prisma.school.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: {
+        campuses: { orderBy: { sortOrder: "asc" } },
+        majors: { orderBy: { sortOrder: "asc" } },
+      },
+    }),
+  ]);
+
+  const schools: AuthSchoolOption[] = schoolRows.map((s) => ({
+    id: s.id,
+    name: s.name,
+    campuses: s.campuses.map((c) => ({
+      id: c.id,
+      name: c.name,
+      isDefault: c.isDefault,
+    })),
+    majors: s.majors.map((m) => ({
+      id: m.id,
+      name: m.name,
+      campusId: m.campusId,
+    })),
+  }));
+
+  return <ProfilePanel user={user} quota={quota} schools={schools} />;
 }

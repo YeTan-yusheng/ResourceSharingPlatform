@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { QutHubLogo } from "@/components/brand/qut-hub-logo";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav-items";
+import { SideDrawer } from "./side-drawer";
 
 export function TopNav() {
   const pathname = usePathname();
@@ -22,28 +23,31 @@ export function TopNav() {
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1" aria-label="主导航">
-          {NAV_ITEMS.map((item) => {
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-[var(--primary)]/10 text-[var(--primary)]"
-                    : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex items-center gap-2">
+          <nav className="hidden md:flex items-center gap-1" aria-label="主导航">
+            {NAV_ITEMS.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-[var(--primary)]/10 text-[var(--primary)]"
+                      : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <SideDrawer />
+        </div>
       </div>
     </header>
   );
