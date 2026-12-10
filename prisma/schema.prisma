@@ -1,0 +1,492 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  REVIEWER
+  ADMIN
+}
+
+enum Semester {
+  FIRST
+  SECOND
+  ANY
+}
+
+enum ResourceType {
+  FINAL_EXAM
+  FINAL_RECALL
+  MIDTERM_EXAM
+  MOCK_EXAM
+  REVIEW_NOTES
+  LAB_REPORT
+  SLIDES
+}
+
+enum AnswerType {
+  NONE
+  STUDENT
+  OFFICIAL
+}
+
+enum PaperType {
+  A
+  B
+  GENERAL
+}
+
+enum ExamMode {
+  CLOSED_BOOK
+  OPEN_BOOK
+  COMPUTER
+  NOT_APPLICABLE
+}
+
+enum ResourceStatus {
+  PENDING
+  AI_REVIEWING
+  PUBLISHED
+  REJECTED
+  TAKEDOWN
+}
+
+enum ReviewStage {
+  AI
+  HUMAN
+}
+
+enum ReviewDecision {
+  PASS
+  REJECT
+  FLAG
+}
+
+enum AiRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AnnotationType {
+  HIGHLIGHT
+  PIN
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTI_CHOICE
+  TRUE_FALSE
+  FILL_BLANK
+  SHORT_ANSWER
+}
+
+enum FeedbackStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum ExportAnswerMode {
+  NO_ANSWER
+  ANSWERS_AT_END
+  INLINE_ANSWERS
+}
+
+enum ExportFormat {
+  PDF
+  MARKDOWN
+  DOCX
+}
+
+model School {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  shortName   String
+  emailDomain String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campuses  Campus[]
+  colleges  College[]
+  majors    Major[]
+  courses   Course[]
+  users     User[]
+  resources Resource[]
+  questions Question[]
+}
+
+model Campus {
+  id        String  @id @default(cuid())
+  schoolId  String
+  code      String
+  name      String
+  isDefault Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  majors    Major[]
+  courses   Course[]
+  users     User[]
+  resources Resource[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+}
+
+model College {
+  id           String  @id @default(cuid())
+  schoolId     String
+  code         String
+  name         String
+  isPublicBase Boolean @default(false)
+  sortOrder    Int     @default(0)
+
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  majors Major[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+}
+
+model Major {
+  id        String  @id @default(cuid())
+  schoolId  String
+  collegeId String
+  campusId  String?
+  code      String
+  name      String
+  sortOrder Int     @default(0)
+
+  school  School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  college College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  campus  Campus?       @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  courses CourseMajor[]
+  users   User[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId, collegeId])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  schoolId     String
+  campusId     String?
+  code         String
+  name         String
+  aliases      String[]
+  isPublicBase Boolean  @default(false)
+  credits      Float?
+  description  String?
+  isApproved   Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  campus       Campus?       @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  majors       CourseMajor[]
+  resources    Resource[]
+  questions    Question[]
+  exportPapers ExportPaper[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId, isPublicBase])
+}
+
+model CourseMajor {
+  courseId            String
+  majorId             String
+  recommendedSemester Int?
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  major  Major  @relation(fields: [majorId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, majorId])
+  @@index([majorId])
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  nickname           String
+  studentId          String?
+  role               UserRole @default(USER)
+  schoolId           String?
+  campusId           String?
+  majorId            String?
+  dailyDownloadBonus Int      @default(0)
+  contributionScore  Int      @default(0)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  school           School?              @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  campus           Campus?              @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  major            Major?               @relation(fields: [majorId], references: [id], onDelete: SetNull)
+  uploads          Resource[]
+  reviews          ReviewRecord[]
+  annotations      ResourceAnnotation[]
+  notes            ResourceNote[]
+  downloadLogs     DownloadLog[]
+  createdQuestions Question[]
+  questionRecords  UserQuestionRecord[]
+  feedbacks        QuestionFeedback[]   @relation("FeedbackAuthor")
+  handledFeedbacks QuestionFeedback[]   @relation("FeedbackReviewer")
+  exportPapers     ExportPaper[]
+  reports          Report[]             @relation("ReportAuthor")
+  handledReports   Report[]             @relation("ReportHandler")
+}
+
+model Resource {
+  id               String         @id @default(cuid())
+  schoolId         String
+  campusId         String?
+  courseId         String
+  uploaderId       String
+  title            String
+  description      String?
+  aiSummary        String?
+  academicYear     String
+  semester         Semester       @default(ANY)
+  resourceType     ResourceType
+  answerType       AnswerType     @default(NONE)
+  paperType        PaperType      @default(GENERAL)
+  examMode         ExamMode       @default(NOT_APPLICABLE)
+  originalFileName String
+  fileExt          String
+  mimeType         String
+  fileSize         Int
+  fileHash         String         @unique
+  storageKey       String
+  previewPdfKey    String?
+  pageCount        Int?
+  status           ResourceStatus @default(PENDING)
+  aiRiskLevel      AiRiskLevel?
+  aiConfidence     Int?
+  downloadCount    Int            @default(0)
+  viewCount        Int            @default(0)
+  publishedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  school       School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  campus       Campus?              @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  course       Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploader     User                 @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  reviews      ReviewRecord[]
+  annotations  ResourceAnnotation[]
+  notes        ResourceNote[]
+  downloadLogs DownloadLog[]
+  questions    Question[]
+  reports      Report[]
+
+  @@index([schoolId, courseId, status])
+  @@index([status, createdAt])
+}
+
+model ReviewRecord {
+  id           String         @id @default(cuid())
+  resourceId   String
+  stage        ReviewStage
+  reviewerId   String?
+  decision     ReviewDecision
+  aiModel      String?
+  aiRiskLevel  AiRiskLevel?
+  aiConfidence Int?
+  aiReportJson Json?
+  comment      String?
+  createdAt    DateTime       @default(now())
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([resourceId, createdAt])
+}
+
+model ResourceAnnotation {
+  id           String         @id @default(cuid())
+  resourceId   String
+  userId       String
+  pageNumber   Int
+  type         AnnotationType
+  selectedText String?
+  posX         Float?
+  posY         Float?
+  rectsJson    Json?
+  color        String         @default("#f59e0b")
+  content      String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId, userId, pageNumber])
+}
+
+model ResourceNote {
+  id         String   @id @default(cuid())
+  resourceId String
+  userId     String
+  pageNumber Int?
+  title      String?
+  content    String
+  isPublic   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId, userId])
+}
+
+model DownloadLog {
+  id            String   @id @default(cuid())
+  userId        String
+  resourceId    String
+  logDate       String
+  quotaDeducted Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, logDate])
+  @@index([userId, resourceId, createdAt])
+}
+
+model Question {
+  id               String       @id @default(cuid())
+  schoolId         String
+  courseId         String
+  sourceResourceId String?
+  type             QuestionType
+  chapter          String?
+  difficulty       Int          @default(2)
+  stem             String
+  optionsJson      Json?
+  answer           String
+  explanation      String?
+  isPublished      Boolean      @default(true)
+  createdById      String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  school         School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  course         Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sourceResource Resource?            @relation(fields: [sourceResourceId], references: [id], onDelete: SetNull)
+  createdBy      User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  userRecords    UserQuestionRecord[]
+  feedbacks      QuestionFeedback[]
+
+  @@index([courseId, type, isPublished])
+}
+
+model UserQuestionRecord {
+  id                 String   @id @default(cuid())
+  userId             String
+  questionId         String
+  isCorrect          Boolean
+  lastAnswer         String?
+  wrongCount         Int      @default(0)
+  consecutiveCorrect Int      @default(0)
+  inWrongBook        Boolean  @default(false)
+  isBookmarked       Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, inWrongBook])
+}
+
+model QuestionFeedback {
+  id              String         @id @default(cuid())
+  questionId      String
+  userId          String
+  content         String
+  suggestedAnswer String?
+  status          FeedbackStatus @default(PENDING)
+  reviewerId      String?
+  reviewNote      String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User     @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("FeedbackReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model ExportPaper {
+  id          String           @id @default(cuid())
+  userId      String
+  courseId    String?
+  title       String
+  questionIds String[]
+  answerMode  ExportAnswerMode @default(ANSWERS_AT_END)
+  format      ExportFormat     @default(PDF)
+  logDate     String
+  fileKey     String?
+  createdAt   DateTime         @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([userId, logDate])
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  resourceId String
+  reporterId String
+  reason     String
+  detail     String?
+  status     ReportStatus @default(PENDING)
+  handlerId  String?
+  handleNote String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reporter User     @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Cascade)
+  handler  User?    @relation("ReportHandler", fields: [handlerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model Donation {
+  id        String   @id @default(cuid())
+  donorName String   @default("热心同学")
+  amountCents Int    @default(0)
+  channel   String
+  message   String?
+  donatedAt DateTime @default(now())
+  isVisible Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model SiteConfig {
+  key         String   @id
+  valueJson   Json
+  description String?
+  updatedAt   DateTime @updatedAt
+}
