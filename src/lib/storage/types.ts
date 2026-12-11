@@ -10,6 +10,8 @@ export interface StorageAdapter {
     options?: PutObjectOptions
   ): Promise<void>;
   getObject(key: string): Promise<Buffer>;
+  getObjectMeta(key: string): Promise<{ size: number } | null>;
+  getObjectRange(key: string, start: number, end: number): Promise<Buffer>;
   exists(key: string): Promise<boolean>;
   deleteObject(key: string): Promise<void>;
   getSignedDownloadUrl(

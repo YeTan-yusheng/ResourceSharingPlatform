@@ -38,3 +38,6 @@ next-env.d.ts
 
 # local file storage
 /storage/
+
+# pdfjs static assets (copied on postinstall)
+/public/pdfjs/

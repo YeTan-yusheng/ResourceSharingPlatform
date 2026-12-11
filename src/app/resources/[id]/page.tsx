@@ -20,7 +20,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getAccessibleResource } from "@/lib/resource-access";
 import {
   ANSWER_TYPE_LABELS,
   EXAM_MODE_LABELS,
@@ -30,6 +32,14 @@ import {
   formatFileSize,
 } from "@/lib/resource-labels";
 
+const RESOURCE_STATUS_LABELS: Record<string, string> = {
+  PENDING: "待审核",
+  AI_REVIEWING: "AI 初审中",
+  PUBLISHED: "已发布",
+  REJECTED: "已驳回",
+  TAKEDOWN: "已下架",
+};
+
 export const dynamic = "force-dynamic";
 
 export default async function ResourceDetailPage({
@@ -38,38 +48,23 @@ export default async function ResourceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const user = await getCurrentUser();
 
-  const resource = await prisma.resource.findFirst({
-    where: { id, status: "PUBLISHED" },
-    include: {
-      school: { select: { name: true } },
-      campus: { select: { name: true } },
-      course: {
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          isPublicBase: true,
-          majors: {
-            select: { major: { select: { name: true } } },
-          },
-        },
-      },
-      uploader: { select: { nickname: true } },
-    },
-  });
+  const resource = await getAccessibleResource(id, user);
 
   if (!resource) {
     notFound();
   }
 
-  // 递增浏览量（非致命操作静默忽略）
-  await prisma.resource
-    .update({
-      where: { id: resource.id },
-      data: { viewCount: { increment: 1 } },
-    })
-    .catch(() => null);
+  // 仅已发布资料递增浏览量（非致命操作静默忽略）
+  if (resource.status === "PUBLISHED") {
+    await prisma.resource
+      .update({
+        where: { id: resource.id },
+        data: { viewCount: { increment: 1 } },
+      })
+      .catch(() => null);
+  }
 
   const related = await prisma.resource.findMany({
     where: {
@@ -186,12 +181,28 @@ export default async function ResourceDetailPage({
             <span>文件名：{resource.originalFileName}</span>
           </div>
 
-          {/* 操作按钮占位（将在 M5 / M6 / M10 接入真实动作） */}
+          {/* 未发布提示条（上传者或管理员预览待审资料时展示） */}
+          {resource.status !== "PUBLISHED" && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+              当前资料状态为「{RESOURCE_STATUS_LABELS[resource.status] ?? resource.status}」，仅上传者本人与管理员可见，支持在线预览核对。
+            </div>
+          )}
+
+          {/* 操作按钮（M5 已激活在线预览与批注笔记） */}
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" disabled className="gap-1.5">
-              <FileText className="h-4 w-4" />
-              在线预览与批注笔记（即将上线）
-            </Button>
+            {resource.previewPdfKey ? (
+              <Link href={`/resources/${resource.id}/read`}>
+                <Button type="button" className="gap-1.5">
+                  <FileText className="h-4 w-4" />
+                  在线预览与批注笔记
+                </Button>
+              </Link>
+            ) : (
+              <Button type="button" disabled className="gap-1.5">
+                <FileText className="h-4 w-4" />
+                该资料暂未生成预览 PDF
+              </Button>
+            )}
             <Button type="button" variant="outline" disabled className="gap-1.5">
               <Download className="h-4 w-4" />
               下载原文件（即将上线）

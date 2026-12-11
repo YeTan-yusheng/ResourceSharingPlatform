@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookMarked,
   BookOpen,
   FileUp,
   ListChecks,
@@ -131,6 +132,19 @@ export function SideDrawer() {
                       </Link>
                     );
                   })}
+                  <Link
+                    href="/notes"
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      pathname.startsWith("/notes")
+                        ? "bg-[var(--primary)]/10 text-[var(--primary)]"
+                        : "text-[var(--foreground)] hover:bg-[var(--muted)]"
+                    )}
+                  >
+                    <BookMarked className="h-4 w-4" />
+                    <span>我的笔记</span>
+                  </Link>
                 </div>
 
                 {(user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") && (

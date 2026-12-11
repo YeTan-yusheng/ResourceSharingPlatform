@@ -277,15 +277,13 @@ export function ProfilePanel({
             <ListChecks className="h-4 w-4 text-[var(--primary)]" />
             <span>我的错题本</span>
           </Link>
-          <div className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3 text-xs text-[var(--muted-foreground)]">
-            <span className="flex items-center gap-1.5">
-              <BookMarked className="h-4 w-4" />
-              批注与笔记
-            </span>
-            <Badge variant="secondary" className="text-[10px]">
-              后续上线
-            </Badge>
-          </div>
+          <Link
+            href="/notes"
+            className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-3 text-xs font-medium hover:bg-[var(--muted)]"
+          >
+            <BookMarked className="h-4 w-4 text-[var(--primary)]" />
+            <span>批注与笔记</span>
+          </Link>
           <div className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3 text-xs text-[var(--muted-foreground)]">
             <span className="flex items-center gap-1.5">
               <Heart className="h-4 w-4" />

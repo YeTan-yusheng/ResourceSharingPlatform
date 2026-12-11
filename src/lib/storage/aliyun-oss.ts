@@ -51,6 +51,36 @@ export class AliyunOssStorageAdapter implements StorageAdapter {
     return Buffer.from(res.content);
   }
 
+  async getObjectMeta(key: string): Promise<{ size: number } | null> {
+    const client = this.getClient();
+    try {
+      const res = await client.head(key);
+      const headers = res.res.headers as Record<string, string | undefined>;
+      const rawLen = headers["content-length"];
+      const size = rawLen ? Number(rawLen) : 0;
+      if (!Number.isFinite(size) || size < 0) return null;
+      return { size };
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async getObjectRange(key: string, start: number, end: number): Promise<Buffer> {
+    const client = this.getClient();
+    const res = await client.get(key, {
+      headers: {
+        Range: `bytes=${start}-${end}`,
+      },
+    });
+    if (Buffer.isBuffer(res.content)) {
+      return res.content;
+    }
+    return Buffer.from(res.content);
+  }
+
   async exists(key: string): Promise<boolean> {
     const client = this.getClient();
     try {

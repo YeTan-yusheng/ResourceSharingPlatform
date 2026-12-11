@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
+  ChevronRight,
   Clock,
   FileCheck2,
   FileText,
@@ -145,6 +146,7 @@ export function UploadWizard({
     status: string;
   } | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<{
+    id?: string;
     title: string;
     previewReady: boolean;
     previewPending: boolean;
@@ -304,7 +306,7 @@ export function UploadWizard({
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         existingResource?: { id: string; title: string; status: string };
-        resource?: { title: string };
+        resource?: { id?: string; title: string };
         previewReady?: boolean;
         previewPending?: boolean;
         courseRequestCreated?: boolean;
@@ -319,6 +321,7 @@ export function UploadWizard({
       }
 
       setSubmitSuccess({
+        id: data.resource?.id,
         title: data.resource?.title ?? title.trim(),
         previewReady: Boolean(data.previewReady),
         previewPending: Boolean(data.previewPending),
@@ -385,62 +388,63 @@ export function UploadWizard({
             {myUploads.map((item) => {
               const badge = STATUS_BADGE[item.status];
               return (
-                <Card key={item.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={badge.variant}>{badge.label}</Badge>
-                        <Badge variant="outline">
-                          {RESOURCE_TYPE_LABELS[item.resourceType]}
-                        </Badge>
-                        <Badge variant="secondary">{item.course.name}</Badge>
-                        {!item.course.isApproved && (
-                          <Badge variant="outline" className="text-[10px]">
-                            新课待审
+                <Link
+                  key={item.id}
+                  href={`/resources/${item.id}`}
+                  className="group block"
+                >
+                  <Card className="transition-colors group-hover:border-[var(--primary)]/50">
+                    <CardHeader className="pb-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={badge.variant}>{badge.label}</Badge>
+                          <Badge variant="outline">
+                            {RESOURCE_TYPE_LABELS[item.resourceType]}
                           </Badge>
-                        )}
+                          <Badge variant="secondary">{item.course.name}</Badge>
+                          {!item.course.isApproved && (
+                            <Badge variant="outline" className="text-[10px]">
+                              新课待审
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[var(--muted-foreground)]">
+                          {item.createdAt.slice(0, 10)}
+                        </span>
                       </div>
-                      <span className="text-[11px] text-[var(--muted-foreground)]">
-                        {item.createdAt.slice(0, 10)}
-                      </span>
-                    </div>
-                    <CardTitle className="pt-1 text-sm">{item.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0 text-[11px] text-[var(--muted-foreground)]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span>
-                        {item.academicYear} · {SEMESTER_LABELS[item.semester]}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {item.fileExt.toUpperCase()} · {formatFileSize(item.fileSize)}
-                      </span>
-                      {item.pageCount && (
-                        <>
-                          <span>·</span>
-                          <span>{item.pageCount} 页</span>
-                        </>
+                      <CardTitle className="flex items-center justify-between gap-2 pt-1 text-sm group-hover:text-[var(--primary)]">
+                        <span className="min-w-0">{item.title}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted-foreground)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--primary)]" />
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0 text-[11px] text-[var(--muted-foreground)]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {item.academicYear} · {SEMESTER_LABELS[item.semester]}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {item.fileExt.toUpperCase()} · {formatFileSize(item.fileSize)}
+                        </span>
+                        {item.pageCount && (
+                          <>
+                            <span>·</span>
+                            <span>{item.pageCount} 页</span>
+                          </>
+                        )}
+                        <span>·</span>
+                        <span>
+                          {item.previewReady ? "预览已就绪" : "待生成预览 PDF"}
+                        </span>
+                      </div>
+                      {item.status === "REJECTED" && item.latestReview?.comment && (
+                        <span className="text-red-600 dark:text-red-400">
+                          驳回原因：{item.latestReview.comment}
+                        </span>
                       )}
-                      <span>·</span>
-                      <span>
-                        {item.previewReady ? "预览已就绪" : "待生成预览 PDF"}
-                      </span>
-                    </div>
-                    {item.status === "PUBLISHED" && (
-                      <Link
-                        href={`/resources/${item.id}`}
-                        className="font-medium text-[var(--primary)] hover:underline"
-                      >
-                        查看详情
-                      </Link>
-                    )}
-                    {item.status === "REJECTED" && item.latestReview?.comment && (
-                      <span className="text-red-600 dark:text-red-400">
-                        驳回原因：{item.latestReview.comment}
-                      </span>
-                    )}
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                </Link>
               );
             })}
           </div>
@@ -471,9 +475,17 @@ export function UploadWizard({
               )}
             </div>
             <div className="flex flex-wrap gap-2">
+              {submitSuccess.id && (
+                <Link href={`/resources/${submitSuccess.id}`}>
+                  <Button type="button" size="sm">
+                    查看资料详情
+                  </Button>
+                </Link>
+              )}
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
                 onClick={() => {
                   setSubmitSuccess(null);
                   setStep(1);
