@@ -5,80 +5,62 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  CourseBrowser,
-  type BrowserSchool,
-} from "@/components/resources/course-browser";
-import { prisma } from "@/lib/prisma";
+import { ResourceExplorer } from "@/components/resources/resource-explorer";
+import { getCatalogData, queryPublishedResources } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+type SearchParamsInput = Promise<Record<string, string | string[] | undefined>>;
+
+function pickParam(
+  sp: Record<string, string | string[] | undefined>,
+  key: string
+): string | undefined {
+  const val = sp[key];
+  return typeof val === "string" ? val : undefined;
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: SearchParamsInput;
+}) {
+  const sp = await searchParams;
   let dbReady = true;
-  let schools: BrowserSchool[] = [];
+  let catalog: Awaited<ReturnType<typeof getCatalogData>> = {
+    schools: [],
+    academicYears: [],
+    hotSearches: [],
+  };
+  let initialResult: Awaited<ReturnType<typeof queryPublishedResources>> = {
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 12,
+    totalPages: 1,
+  };
 
   try {
-    const rows = await prisma.school.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: {
-        campuses: { orderBy: { sortOrder: "asc" } },
-        colleges: { orderBy: { sortOrder: "asc" } },
-        majors: { orderBy: { sortOrder: "asc" } },
-        courses: {
-          where: { isApproved: true },
-          orderBy: [{ isPublicBase: "desc" }, { code: "asc" }],
-          include: {
-            majors: { select: { majorId: true } },
-            resources: {
-              where: { status: "PUBLISHED" },
-              select: { resourceType: true },
-            },
-          },
-        },
-      },
-    });
-
-    schools = rows.map((school) => ({
-      id: school.id,
-      code: school.code,
-      name: school.name,
-      shortName: school.shortName,
-      campuses: school.campuses.map((c) => ({
-        id: c.id,
-        code: c.code,
-        name: c.name,
-        isDefault: c.isDefault,
-      })),
-      colleges: school.colleges.map((col) => ({
-        id: col.id,
-        code: col.code,
-        name: col.name,
-        isPublicBase: col.isPublicBase,
-      })),
-      majors: school.majors.map((m) => ({
-        id: m.id,
-        code: m.code,
-        name: m.name,
-        collegeId: m.collegeId,
-        campusId: m.campusId,
-      })),
-      courses: school.courses.map((course) => ({
-        id: course.id,
-        code: course.code,
-        name: course.name,
-        aliases: course.aliases,
-        isPublicBase: course.isPublicBase,
-        campusId: course.campusId,
-        credits: course.credits,
-        description: course.description,
-        majorIds: course.majors.map((m) => m.majorId),
-        resourceCount: course.resources.length,
-        resourceTypes: Array.from(
-          new Set(course.resources.map((r) => r.resourceType))
-        ),
-      })),
-    }));
+    const [catData, resData] = await Promise.all([
+      getCatalogData(),
+      queryPublishedResources({
+        q: pickParam(sp, "q"),
+        schoolCode: pickParam(sp, "school"),
+        campusId: pickParam(sp, "campus"),
+        collegeId: pickParam(sp, "college"),
+        majorId: pickParam(sp, "major"),
+        courseId: pickParam(sp, "course"),
+        scope: pickParam(sp, "scope"),
+        academicYear: pickParam(sp, "academicYear"),
+        semester: pickParam(sp, "semester"),
+        resourceType: pickParam(sp, "resourceType"),
+        answerType: pickParam(sp, "answerType"),
+        sort: pickParam(sp, "sort"),
+        page: Number(pickParam(sp, "page")) || 1,
+      }),
+    ]);
+    catalog = catData;
+    initialResult = resData;
   } catch {
     dbReady = false;
   }
@@ -100,11 +82,18 @@ export default async function HomePage() {
     <Suspense
       fallback={
         <div className="text-sm text-[var(--muted-foreground)]">
-          正在加载课程目录...
+          正在加载学习资源...
         </div>
       }
     >
-      <CourseBrowser schools={schools} />
+      <ResourceExplorer
+        schools={catalog.schools}
+        academicYears={catalog.academicYears}
+        hotSearches={catalog.hotSearches}
+        initialResources={initialResult.items}
+        initialTotal={initialResult.total}
+        initialTotalPages={initialResult.totalPages}
+      />
     </Suspense>
   );
 }
