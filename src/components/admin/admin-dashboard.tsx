@@ -1,21 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { Gauge, Heart, UserCog } from "lucide-react";
+import { Gauge, Heart, Sparkles, UserCog } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { DonationConfig, QuotaConfig } from "@/lib/site-config";
+import type {
+  AiRuntimeStatus,
+  DonationConfig,
+  QuotaConfig,
+} from "@/lib/site-config";
 import { AdminRoleManager } from "./admin-role-manager";
 import { AdminQuotaConfig } from "./admin-quota-config";
 import { AdminSupportManager } from "./admin-support-manager";
+import { AdminAiConfig } from "./admin-ai-config";
 
 export function AdminDashboard({
   initialQuota,
   initialDonationConfig,
+  initialAiStatus,
 }: {
   initialQuota: QuotaConfig;
   initialDonationConfig: DonationConfig;
+  initialAiStatus: AiRuntimeStatus;
 }) {
-  const [tab, setTab] = useState<"roles" | "quota" | "support">("roles");
+  const [tab, setTab] = useState<"roles" | "quota" | "support" | "ai">("roles");
 
   return (
     <div className="space-y-4">
@@ -59,6 +66,19 @@ export function AdminDashboard({
           <Heart className="h-3.5 w-3.5" />
           打赏与鸣谢管理
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("ai")}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
+            tab === "ai"
+              ? "bg-[var(--primary)] text-white"
+              : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
+          )}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          AI 开关与路由
+        </button>
       </div>
 
       {tab === "roles" && <AdminRoleManager />}
@@ -66,6 +86,7 @@ export function AdminDashboard({
       {tab === "support" && (
         <AdminSupportManager initialDonationConfig={initialDonationConfig} />
       )}
+      {tab === "ai" && <AdminAiConfig initialAiStatus={initialAiStatus} />}
     </div>
   );
 }

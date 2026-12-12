@@ -14,6 +14,22 @@ export interface DonationConfig {
   monthlyBillNote: string;
 }
 
+export interface AiConfig {
+  enabled: boolean;
+}
+
+export interface AiRuntimeStatus {
+  enabled: boolean;
+  apiKeyConfigured: boolean;
+  baseUrl: string;
+  models: {
+    review: string;
+    ocr: string;
+    extract: string;
+    explain: string;
+  };
+}
+
 export const DEFAULT_QUOTA_CONFIG: QuotaConfig = {
   dailyDownloadLimit: 5,
   dailyExportLimit: 3,
@@ -208,4 +224,51 @@ export async function updateDonationConfig(
   });
 
   return next;
+}
+
+export function getAiModelsFromEnv() {
+  return {
+    review: process.env.AI_MODEL_REVIEW || "qwen3.5-flash",
+    ocr: process.env.AI_MODEL_OCR || "qwen-vl-ocr",
+    extract: process.env.AI_MODEL_EXTRACT || "qwen3.5-flash",
+    explain: process.env.AI_MODEL_EXPLAIN || "qwen-plus",
+  };
+}
+
+export async function getAiConfig(): Promise<AiConfig> {
+  const row = await prisma.siteConfig.findUnique({
+    where: { key: "ai_enabled" },
+  });
+  const enabledVal = (row?.valueJson as { enabled?: unknown } | null)?.enabled;
+  if (typeof enabledVal === "boolean") {
+    return { enabled: enabledVal };
+  }
+  return { enabled: process.env.AI_ENABLED === "true" };
+}
+
+export async function updateAiConfig(enabled: boolean): Promise<AiConfig> {
+  await prisma.siteConfig.upsert({
+    where: { key: "ai_enabled" },
+    update: { valueJson: { enabled } as object },
+    create: {
+      key: "ai_enabled",
+      valueJson: { enabled } as object,
+      description: "是否启用阿里云百炼 AI 审核与辅助功能",
+    },
+  });
+  return { enabled };
+}
+
+export async function getAiRuntimeStatus(): Promise<AiRuntimeStatus> {
+  const cfg = await getAiConfig();
+  const baseUrl =
+    process.env.AI_BASE_URL ||
+    "https://dashscope.aliyuncs.com/compatible-mode/v1";
+  const apiKey = (process.env.AI_API_KEY || "").trim();
+  return {
+    enabled: cfg.enabled,
+    apiKeyConfigured: apiKey.length > 0,
+    baseUrl,
+    models: getAiModelsFromEnv(),
+  };
 }

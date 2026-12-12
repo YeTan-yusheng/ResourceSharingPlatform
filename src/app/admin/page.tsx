@@ -9,7 +9,11 @@ import {
 } from "@/components/ui/card";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getCurrentUser, hasRole } from "@/lib/auth";
-import { getDonationConfig, getQuotaConfig } from "@/lib/site-config";
+import {
+  getAiRuntimeStatus,
+  getDonationConfig,
+  getQuotaConfig,
+} from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +26,10 @@ export default async function AdminPage() {
     redirect("/403");
   }
 
-  const [quotaConfig, donationConfig] = await Promise.all([
+  const [quotaConfig, donationConfig, aiStatus] = await Promise.all([
     getQuotaConfig(),
     getDonationConfig(),
+    getAiRuntimeStatus(),
   ]);
 
   return (
@@ -47,6 +52,7 @@ export default async function AdminPage() {
       <AdminDashboard
         initialQuota={quotaConfig}
         initialDonationConfig={donationConfig}
+        initialAiStatus={aiStatus}
       />
     </div>
   );
