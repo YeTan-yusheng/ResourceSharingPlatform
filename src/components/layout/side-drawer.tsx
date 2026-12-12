@@ -8,6 +8,7 @@ import {
   BookMarked,
   BookOpen,
   FileUp,
+  Heart,
   ListChecks,
   LogIn,
   Menu,
@@ -144,6 +145,19 @@ export function SideDrawer() {
                   >
                     <BookMarked className="h-4 w-4" />
                     <span>我的笔记</span>
+                  </Link>
+                  <Link
+                    href="/support"
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      pathname.startsWith("/support")
+                        ? "bg-[var(--primary)]/10 text-[var(--primary)]"
+                        : "text-[var(--foreground)] hover:bg-[var(--muted)]"
+                    )}
+                  >
+                    <Heart className="h-4 w-4 text-rose-500" />
+                    <span>打赏与鸣谢</span>
                   </Link>
                 </div>
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import type {
   AnswerType,
@@ -439,6 +440,8 @@ export async function POST(request: NextRequest) {
 
       return { resource, courseRequestCreated };
     });
+
+    revalidateTag("catalog");
 
     return NextResponse.json(
       {

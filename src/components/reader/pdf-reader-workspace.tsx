@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,6 +41,8 @@ interface PdfReaderWorkspaceProps {
   initialNotes: ReaderNote[];
 }
 
+const EMPTY_ANNOTATIONS: ReaderAnnotation[] = [];
+
 function getTouchDistance(touches: React.TouchList): number {
   if (touches.length < 2) return 0;
   const dx = touches[0].clientX - touches[1].clientX;
@@ -60,9 +62,12 @@ export function PdfReaderWorkspace({
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const pinchStateRef = useRef<{ startDist: number; startScale: number } | null>(
-    null
-  );
+  const scrollRafRef = useRef<number | null>(null);
+  const pinchStateRef = useRef<{
+    startDist: number;
+    startScale: number;
+    latestRatio: number;
+  } | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
@@ -72,6 +77,7 @@ export function PdfReaderWorkspace({
   const [currentPage, setCurrentPage] = useState(Math.max(1, initialPage));
   const [pageInput, setPageInput] = useState(String(Math.max(1, initialPage)));
   const [scale, setScale] = useState(1);
+  const [pinchPreviewRatio, setPinchPreviewRatio] = useState(1);
   const [nightMode, setNightMode] = useState(false);
   const [toolMode, setToolMode] = useState<ReaderToolMode>("SELECT");
 
@@ -82,6 +88,22 @@ export function PdfReaderWorkspace({
   const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
     null
   );
+
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+
+  const annotationsByPage = useMemo(() => {
+    const map = new Map<number, ReaderAnnotation[]>();
+    for (const ann of annotations) {
+      const list = map.get(ann.pageNumber);
+      if (list) {
+        list.push(ann);
+      } else {
+        map.set(ann.pageNumber, [ann]);
+      }
+    }
+    return map;
+  }, [annotations]);
 
   // 测量可用宽度
   useEffect(() => {
@@ -105,6 +127,8 @@ export function PdfReaderWorkspace({
   useEffect(() => {
     let cancelled = false;
     let loadedDoc: PDFDocumentProxy | null = null;
+    let loadingTask: ReturnType<typeof import("pdfjs-dist")["getDocument"]> | null =
+      null;
 
     async function loadPdf() {
       try {
@@ -112,7 +136,7 @@ export function PdfReaderWorkspace({
         const pdfjsLib = await import("pdfjs-dist");
         pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
 
-        const loadingTask = pdfjsLib.getDocument({
+        loadingTask = pdfjsLib.getDocument({
           url: `/api/resources/${resourceId}/preview`,
           cMapUrl: "/pdfjs/cmaps/",
           cMapPacked: true,
@@ -123,7 +147,9 @@ export function PdfReaderWorkspace({
 
         const doc = await loadingTask.promise;
         if (cancelled) {
-          await doc.destroy();
+          setTimeout(() => {
+            doc.destroy().catch(() => null);
+          }, 0);
           return;
         }
         loadedDoc = doc;
@@ -141,9 +167,12 @@ export function PdfReaderWorkspace({
 
     return () => {
       cancelled = true;
-      if (loadedDoc) {
-        loadedDoc.destroy().catch(() => null);
-      }
+      const docToDestroy = loadedDoc;
+      const taskToDestroy = loadingTask;
+      setTimeout(() => {
+        docToDestroy?.destroy().catch(() => null);
+        taskToDestroy?.destroy().catch(() => null);
+      }, 0);
     };
   }, [resourceId]);
 
@@ -187,37 +216,50 @@ export function PdfReaderWorkspace({
     }
   }, [numPages, initialPage, jumpToPage]);
 
-  // 滚动追踪当前页码
-  const handleScroll = () => {
-    const container = scrollContainerRef.current;
-    if (!container || numPages === 0) return;
+  // 滚动追踪当前页码（rAF 节流，避免高频同步回流）
+  const handleScroll = useCallback(() => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const container = scrollContainerRef.current;
+      if (!container || numPages === 0) return;
 
-    const containerTop = container.getBoundingClientRect().top;
-    let closestPage = currentPage;
-    let minOffset = Number.POSITIVE_INFINITY;
+      const containerTop = container.getBoundingClientRect().top;
+      let closestPage = currentPageRef.current;
+      let minOffset = Number.POSITIVE_INFINITY;
 
-    for (let p = 1; p <= numPages; p += 1) {
-      const el = pageRefs.current.get(p);
-      if (!el) continue;
-      const dist = Math.abs(el.getBoundingClientRect().top - containerTop - 40);
-      if (dist < minOffset) {
-        minOffset = dist;
-        closestPage = p;
+      for (let p = 1; p <= numPages; p += 1) {
+        const el = pageRefs.current.get(p);
+        if (!el) continue;
+        const dist = Math.abs(el.getBoundingClientRect().top - containerTop - 40);
+        if (dist < minOffset) {
+          minOffset = dist;
+          closestPage = p;
+        }
       }
-    }
 
-    if (closestPage !== currentPage) {
-      setCurrentPage(closestPage);
-      setPageInput(String(closestPage));
-    }
-  };
+      if (closestPage !== currentPageRef.current) {
+        setCurrentPage(closestPage);
+        setPageInput(String(closestPage));
+      }
+    });
+  }, [numPages]);
 
-  // 移动端双指缩放
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
+  // 移动端双指缩放（手势过程中用 CSS transform 合成预览，松手后再一次性重绘 Canvas）
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       pinchStateRef.current = {
         startDist: getTouchDistance(e.touches),
         startScale: scale,
+        latestRatio: 1,
       };
     }
   };
@@ -226,96 +268,121 @@ export function PdfReaderWorkspace({
     if (e.touches.length === 2 && pinchStateRef.current) {
       const dist = getTouchDistance(e.touches);
       if (pinchStateRef.current.startDist > 10) {
-        const ratio = dist / pinchStateRef.current.startDist;
-        const nextScale = Math.max(
+        const rawRatio = dist / pinchStateRef.current.startDist;
+        const targetScale = Math.max(
           0.6,
-          Math.min(2.4, Number((pinchStateRef.current.startScale * ratio).toFixed(2)))
+          Math.min(2.4, pinchStateRef.current.startScale * rawRatio)
         );
-        setScale(nextScale);
+        const clampedRatio = Number(
+          (targetScale / pinchStateRef.current.startScale).toFixed(3)
+        );
+        pinchStateRef.current.latestRatio = clampedRatio;
+        setPinchPreviewRatio(clampedRatio);
       }
     }
   };
 
   const handleTouchEnd = () => {
-    pinchStateRef.current = null;
+    if (pinchStateRef.current) {
+      const committed = Math.max(
+        0.6,
+        Math.min(
+          2.4,
+          Number(
+            (pinchStateRef.current.startScale * pinchStateRef.current.latestRatio).toFixed(2)
+          )
+        )
+      );
+      if (Math.abs(committed - scale) >= 0.02) {
+        setScale(committed);
+      }
+      pinchStateRef.current = null;
+      setPinchPreviewRatio(1);
+    }
   };
 
-  const handleRequireLogin = () => {
+  const handleRequireLogin = useCallback(() => {
     router.push(`/login?next=${encodeURIComponent(`/resources/${resourceId}/read`)}`);
-  };
+  }, [router, resourceId]);
 
   // 批注 CRUD
-  const handleCreateHighlight = async (payload: {
-    pageNumber: number;
-    selectedText: string;
-    rectsJson: NormalizedRect[];
-    color: string;
-    content: string;
-  }) => {
-    const res = await fetch(`/api/resources/${resourceId}/annotations`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "HIGHLIGHT", ...payload }),
-    });
-    const data = (await res.json()) as {
-      annotation?: ReaderAnnotation;
-      error?: string;
-    };
-    if (!res.ok || !data.annotation) {
-      throw new Error(data.error || "保存高亮失败");
-    }
-    setAnnotations((prev) => [...prev, data.annotation!]);
-  };
+  const handleCreateHighlight = useCallback(
+    async (payload: {
+      pageNumber: number;
+      selectedText: string;
+      rectsJson: NormalizedRect[];
+      color: string;
+      content: string;
+    }) => {
+      const res = await fetch(`/api/resources/${resourceId}/annotations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "HIGHLIGHT", ...payload }),
+      });
+      const data = (await res.json()) as {
+        annotation?: ReaderAnnotation;
+        error?: string;
+      };
+      if (!res.ok || !data.annotation) {
+        throw new Error(data.error || "保存高亮失败");
+      }
+      setAnnotations((prev) => [...prev, data.annotation!]);
+    },
+    [resourceId]
+  );
 
-  const handleCreatePin = async (payload: {
-    pageNumber: number;
-    posX: number;
-    posY: number;
-    color: string;
-    content: string;
-  }) => {
-    const res = await fetch(`/api/resources/${resourceId}/annotations`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "PIN", ...payload }),
-    });
-    const data = (await res.json()) as {
-      annotation?: ReaderAnnotation;
-      error?: string;
-    };
-    if (!res.ok || !data.annotation) {
-      throw new Error(data.error || "保存图钉失败");
-    }
-    setAnnotations((prev) => [...prev, data.annotation!]);
-  };
+  const handleCreatePin = useCallback(
+    async (payload: {
+      pageNumber: number;
+      posX: number;
+      posY: number;
+      color: string;
+      content: string;
+    }) => {
+      const res = await fetch(`/api/resources/${resourceId}/annotations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "PIN", ...payload }),
+      });
+      const data = (await res.json()) as {
+        annotation?: ReaderAnnotation;
+        error?: string;
+      };
+      if (!res.ok || !data.annotation) {
+        throw new Error(data.error || "保存图钉失败");
+      }
+      setAnnotations((prev) => [...prev, data.annotation!]);
+    },
+    [resourceId]
+  );
 
-  const handleUpdateAnnotation = async (
-    id: string,
-    payload: { content?: string; color?: string }
-  ) => {
-    const res = await fetch(`/api/annotations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = (await res.json()) as {
-      annotation?: ReaderAnnotation;
-      error?: string;
-    };
-    if (!res.ok || !data.annotation) {
-      throw new Error(data.error || "更新批注失败");
-    }
-    setAnnotations((prev) =>
-      prev.map((a) => (a.id === id ? data.annotation! : a))
-    );
-  };
+  const handleUpdateAnnotation = useCallback(
+    async (id: string, payload: { content?: string; color?: string }) => {
+      const res = await fetch(`/api/annotations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        annotation?: ReaderAnnotation;
+        error?: string;
+      };
+      if (!res.ok || !data.annotation) {
+        throw new Error(data.error || "更新批注失败");
+      }
+      setAnnotations((prev) =>
+        prev.map((a) => (a.id === id ? data.annotation! : a))
+      );
+    },
+    []
+  );
 
-  const handleDeleteAnnotation = async (id: string) => {
+  const handleDeleteAnnotation = useCallback(async (id: string) => {
     const res = await fetch(`/api/annotations/${id}`, { method: "DELETE" });
     if (res.ok) {
       setAnnotations((prev) => prev.filter((a) => a.id !== id));
     }
-  };
+  }, []);
 
   // 笔记 CRUD
   const handleCreateNote = async (payload: {
@@ -537,7 +604,17 @@ export function PdfReaderWorkspace({
               <span>正在通过 Range 分片加载 PDF 文档...</span>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-4 pb-8">
+            <div
+              className="flex flex-col items-center gap-4 pb-8"
+              style={
+                pinchPreviewRatio !== 1
+                  ? {
+                      transform: `scale(${pinchPreviewRatio})`,
+                      transformOrigin: "top center",
+                    }
+                  : undefined
+              }
+            >
               {Array.from({ length: numPages }, (_, idx) => idx + 1).map(
                 (pageNum) => (
                   <PdfPageView
@@ -549,9 +626,9 @@ export function PdfReaderWorkspace({
                     nightMode={nightMode}
                     toolMode={toolMode}
                     canEdit={isLoggedIn}
-                    annotations={annotations.filter(
-                      (a) => a.pageNumber === pageNum
-                    )}
+                    annotations={
+                      annotationsByPage.get(pageNum) ?? EMPTY_ANNOTATIONS
+                    }
                     focusedAnnotationId={focusedAnnotationId}
                     onRegisterPageRef={registerPageRef}
                     onCreateHighlight={handleCreateHighlight}

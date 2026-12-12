@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { ALLOWED_ANNOTATION_COLORS } from "@/app/api/resources/[id]/annotations/route";
+
+const ALLOWED_ANNOTATION_COLORS = [
+  "#f59e0b",
+  "#10b981",
+  "#3b82f6",
+  "#ec4899",
+  "#8b5cf6",
+] as const;
 
 export async function PATCH(
   request: NextRequest,

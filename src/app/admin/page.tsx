@@ -7,8 +7,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { AdminRoleManager } from "@/components/admin/admin-role-manager";
+import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { getDonationConfig, getQuotaConfig } from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,11 @@ export default async function AdminPage() {
   if (!hasRole(user.role, ["SUPER_ADMIN"])) {
     redirect("/403");
   }
+
+  const [quotaConfig, donationConfig] = await Promise.all([
+    getQuotaConfig(),
+    getDonationConfig(),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -38,7 +44,10 @@ export default async function AdminPage() {
         </CardHeader>
       </Card>
 
-      <AdminRoleManager />
+      <AdminDashboard
+        initialQuota={quotaConfig}
+        initialDonationConfig={donationConfig}
+      />
     </div>
   );
 }

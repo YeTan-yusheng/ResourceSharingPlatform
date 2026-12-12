@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Check, Highlighter, MapPin, MessageSquarePlus, Pencil, Trash2, X } from "lucide-react";
@@ -56,7 +56,7 @@ interface PendingPinDraft {
   posY: number;
 }
 
-export function PdfPageView({
+export const PdfPageView = memo(function PdfPageView({
   pdfDoc,
   pageNumber,
   containerWidth,
@@ -143,7 +143,7 @@ export function PdfPageView({
 
         const cssScale = targetCssWidth / baseViewport.width;
         const viewport = page.getViewport({ scale: cssScale });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -269,9 +269,9 @@ export function PdfPageView({
     };
   }, []);
 
-  // 监听全局 selectionchange（兼容移动端长按拖动手柄）
+  // 监听全局 selectionchange（仅当前可见页在划词模式下激活，减少长文档监听器数量）
   useEffect(() => {
-    if (toolMode !== "SELECT") {
+    if (!isVisible || toolMode !== "SELECT") {
       setLiveSelection(null);
       return;
     }
@@ -290,7 +290,7 @@ export function PdfPageView({
       if (timer) clearTimeout(timer);
       document.removeEventListener("selectionchange", syncSelection);
     };
-  }, [toolMode, extractPageSelection]);
+  }, [isVisible, toolMode, extractPageSelection]);
 
   const handleSelectionEnd = () => {
     if (toolMode !== "SELECT") return;
@@ -869,4 +869,4 @@ export function PdfPageView({
         )}
     </div>
   );
-}
+});

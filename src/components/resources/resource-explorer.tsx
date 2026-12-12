@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   BookOpen,
@@ -58,7 +58,6 @@ export function ResourceExplorer({
   initialTotal: number;
   initialTotalPages: number;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const defaultSchoolCode = schools[0]?.code ?? "";
@@ -198,7 +197,9 @@ export function ResourceExplorer({
     if (Number(state.page) > 1) params.set("page", String(state.page));
 
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+    }
   };
 
   useEffect(() => {

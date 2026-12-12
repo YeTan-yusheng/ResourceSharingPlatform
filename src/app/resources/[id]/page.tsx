@@ -6,7 +6,6 @@ import {
   Calendar,
   Download,
   Eye,
-  FileText,
   Flag,
   Sparkles,
   User as UserIcon,
@@ -20,9 +19,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ResourceDownloadAction } from "@/components/resources/resource-download-action";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getAccessibleResource } from "@/lib/resource-access";
+import { canAccessResource } from "@/lib/resource-access";
 import {
   ANSWER_TYPE_LABELS,
   EXAM_MODE_LABELS,
@@ -48,17 +48,36 @@ export default async function ResourceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const user = await getCurrentUser();
+  const [user, resource] = await Promise.all([
+    getCurrentUser(),
+    prisma.resource.findUnique({
+      where: { id },
+      include: {
+        school: { select: { id: true, code: true, name: true } },
+        campus: { select: { id: true, code: true, name: true } },
+        course: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            isPublicBase: true,
+            majors: {
+              select: { major: { select: { id: true, name: true } } },
+            },
+          },
+        },
+        uploader: { select: { id: true, nickname: true } },
+      },
+    }),
+  ]);
 
-  const resource = await getAccessibleResource(id, user);
-
-  if (!resource) {
+  if (!resource || !canAccessResource(resource, user)) {
     notFound();
   }
 
-  // 仅已发布资料递增浏览量（非致命操作静默忽略）
+  // 仅已发布资料非阻塞递增浏览量，避免拖慢页面渲染与返回速度
   if (resource.status === "PUBLISHED") {
-    await prisma.resource
+    void prisma.resource
       .update({
         where: { id: resource.id },
         data: { viewCount: { increment: 1 } },
@@ -188,29 +207,19 @@ export default async function ResourceDetailPage({
             </div>
           )}
 
-          {/* 操作按钮（M5 已激活在线预览与批注笔记） */}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {resource.previewPdfKey ? (
-              <Link href={`/resources/${resource.id}/read`}>
-                <Button type="button" className="gap-1.5">
-                  <FileText className="h-4 w-4" />
-                  在线预览与批注笔记
-                </Button>
-              </Link>
-            ) : (
-              <Button type="button" disabled className="gap-1.5">
-                <FileText className="h-4 w-4" />
-                该资料暂未生成预览 PDF
+          {/* 操作按钮（M5 预览批注 + M6 限量下载已上线） */}
+          <div className="space-y-3 pt-1">
+            <ResourceDownloadAction
+              resourceId={resource.id}
+              previewHref={`/resources/${resource.id}/read`}
+              hasPreview={Boolean(resource.previewPdfKey)}
+            />
+            <div>
+              <Button type="button" variant="ghost" disabled className="gap-1.5 text-[var(--muted-foreground)]">
+                <Flag className="h-4 w-4" />
+                侵权 / 违规举报（即将上线）
               </Button>
-            )}
-            <Button type="button" variant="outline" disabled className="gap-1.5">
-              <Download className="h-4 w-4" />
-              下载原文件（即将上线）
-            </Button>
-            <Button type="button" variant="ghost" disabled className="gap-1.5 text-[var(--muted-foreground)]">
-              <Flag className="h-4 w-4" />
-              侵权 / 违规举报（即将上线）
-            </Button>
+            </div>
           </div>
         </CardContent>
       </Card>

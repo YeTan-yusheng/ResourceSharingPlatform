@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccessResource } from "@/lib/resource-access";
 
-export const ALLOWED_ANNOTATION_COLORS = [
+const ALLOWED_ANNOTATION_COLORS = [
   "#f59e0b",
   "#10b981",
   "#3b82f6",

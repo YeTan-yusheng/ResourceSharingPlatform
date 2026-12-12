@@ -44,39 +44,40 @@ export default async function CourseDetailPage({
   const typeFilter = typeof sp.resourceType === "string" ? sp.resourceType : "ALL";
   const answerFilter = typeof sp.answerType === "string" ? sp.answerType : "ALL";
 
-  const course = await prisma.course.findUnique({
-    where: { id },
-    include: {
-      school: { select: { name: true } },
-      campus: { select: { name: true } },
-      majors: { include: { major: { select: { name: true } } } },
-    },
-  });
+  const [course, allCourseResources] = await Promise.all([
+    prisma.course.findUnique({
+      where: { id },
+      include: {
+        school: { select: { name: true } },
+        campus: { select: { name: true } },
+        majors: { include: { major: { select: { name: true } } } },
+      },
+    }),
+    prisma.resource.findMany({
+      where: { courseId: id, status: "PUBLISHED" },
+      orderBy: [{ academicYear: "desc" }, { publishedAt: "desc" }],
+      select: {
+        id: true,
+        title: true,
+        aiSummary: true,
+        description: true,
+        academicYear: true,
+        semester: true,
+        resourceType: true,
+        answerType: true,
+        paperType: true,
+        fileExt: true,
+        fileSize: true,
+        pageCount: true,
+        downloadCount: true,
+        viewCount: true,
+      },
+    }),
+  ]);
 
   if (!course) {
     notFound();
   }
-
-  const allCourseResources = await prisma.resource.findMany({
-    where: { courseId: course.id, status: "PUBLISHED" },
-    orderBy: [{ academicYear: "desc" }, { publishedAt: "desc" }],
-    select: {
-      id: true,
-      title: true,
-      aiSummary: true,
-      description: true,
-      academicYear: true,
-      semester: true,
-      resourceType: true,
-      answerType: true,
-      paperType: true,
-      fileExt: true,
-      fileSize: true,
-      pageCount: true,
-      downloadCount: true,
-      viewCount: true,
-    },
-  });
 
   const years = Array.from(new Set(allCourseResources.map((r) => r.academicYear)));
 

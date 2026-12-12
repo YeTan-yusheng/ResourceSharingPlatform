@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import type {
   AnswerType,
   Prisma,
@@ -36,7 +37,7 @@ export interface CatalogSchool {
   courses: CatalogCourse[];
 }
 
-export async function getCatalogData(): Promise<{
+async function fetchCatalogDataUncached(): Promise<{
   schools: CatalogSchool[];
   academicYears: string[];
   hotSearches: string[];
@@ -163,6 +164,12 @@ export async function getCatalogData(): Promise<{
     hotSearches,
   };
 }
+
+export const getCatalogData = unstable_cache(
+  fetchCatalogDataUncached,
+  ["quthub-catalog-v1"],
+  { revalidate: 60, tags: ["catalog"] }
+);
 
 export interface ResourceQueryFilters {
   q?: string;
