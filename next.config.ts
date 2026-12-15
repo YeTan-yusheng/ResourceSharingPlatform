@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["ali-oss", "urllib", "pdfjs-dist"],
   experimental: {
     staleTimes: {
       dynamic: 30,
