@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, FileUp, ListChecks, User } from "lucide-react";
+import { BookMarked, BookOpen, FileUp, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, type NavItem } from "./nav-items";
 
 const ICON_MAP: Record<NavItem["key"], React.ComponentType<{ className?: string }>> = {
   resources: BookOpen,
-  practice: ListChecks,
+  notes: BookMarked,
   upload: FileUp,
   me: User,
 };

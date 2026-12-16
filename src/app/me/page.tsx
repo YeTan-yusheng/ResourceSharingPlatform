@@ -25,7 +25,7 @@ export default async function MePage() {
           <CardHeader>
             <CardTitle className="text-lg">个人中心</CardTitle>
             <CardDescription>
-              登录后可查看今日下载与组题导出额度、管理我的上传与批注笔记、同步错题本。
+              登录后可查看今日下载额度、管理我的上传与云端批注笔记。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5 sm:flex-row">

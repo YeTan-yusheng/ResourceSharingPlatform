@@ -53,7 +53,7 @@ export default async function SupportPage() {
             支持青理知库 QUT-Hub 持续运行
           </CardTitle>
           <CardDescription>
-            青理知库是由青岛理工大学同学自发维护的非营利学习资源共享平台。所有资料在线预览、批注笔记与刷题功能均免费开放；您的每一笔赞赏都将用于支付阿里云 ECS 服务器、OSS 对象存储流量与百炼 AI 审核费用。
+            青理知库是由青岛理工大学同学自发维护的非营利学习资源共享平台。所有资料在线预览与批注笔记功能均免费开放；您的每一笔赞赏都将用于支付阿里云 ECS 服务器、OSS 对象存储流量与百炼 AI 审核费用。
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">

@@ -59,7 +59,7 @@ export function LoginForm() {
           登录青理知库
         </CardTitle>
         <CardDescription>
-          登录后可下载资料、记录云端批注与笔记、同步刷题错题本。
+          登录后可下载资料、记录云端批注与笔记、上传分享课程资料。
         </CardDescription>
       </CardHeader>
       <CardContent>

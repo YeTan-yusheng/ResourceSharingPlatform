@@ -5,13 +5,12 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   BookMarked,
   Download,
-  FileCheck2,
   FileUp,
   Heart,
   Infinity as InfinityIcon,
-  ListChecks,
   LogOut,
   Pencil,
   Save,
@@ -230,29 +229,20 @@ export function ProfilePanel({
         <Card>
           <CardHeader className="pb-1">
             <CardDescription className="flex items-center gap-1.5">
-              <FileCheck2 className="h-3.5 w-3.5 text-[var(--primary)]" />
-              今日组题导出
+              <Award className="h-3.5 w-3.5 text-[var(--primary)]" />
+              贡献积分与奖励
             </CardDescription>
             <CardTitle className="text-xl flex items-center gap-1.5">
-              {quota.export.unlimited ? (
-                <span className="inline-flex items-center gap-1 text-[var(--primary)]">
-                  <InfinityIcon className="h-5 w-5" />
-                  无限制
-                </span>
-              ) : (
-                <>
-                  {quota.export.remaining}
-                  <span className="text-xs font-normal text-[var(--muted-foreground)]">
-                    / {quota.export.limit} 次
-                  </span>
-                </>
-              )}
+              {user.contributionScore}
+              <span className="text-xs font-normal text-[var(--muted-foreground)]">
+                分
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="text-[11px] text-[var(--muted-foreground)]">
-            {quota.export.unlimited
-              ? `超级管理员不限次数（今日已用 ${quota.export.used} 次）`
-              : "支持导出高清 A4 PDF / Markdown"}
+            {quota.download.unlimited
+              ? "超级管理员不限下载次数"
+              : `已获额外每日下载奖励 +${quota.download.bonus} 次（过审 1 份 +10 分 / +1 次）`}
           </CardContent>
         </Card>
       </div>
@@ -262,20 +252,13 @@ export function ProfilePanel({
         <CardHeader>
           <CardTitle className="text-sm">常用功能</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <CardContent className="grid grid-cols-3 gap-2.5">
           <Link
             href="/upload"
             className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-3 text-xs font-medium hover:bg-[var(--muted)]"
           >
             <FileUp className="h-4 w-4 text-[var(--primary)]" />
             <span>我的上传</span>
-          </Link>
-          <Link
-            href="/practice"
-            className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-3 text-xs font-medium hover:bg-[var(--muted)]"
-          >
-            <ListChecks className="h-4 w-4 text-[var(--primary)]" />
-            <span>我的错题本</span>
           </Link>
           <Link
             href="/notes"

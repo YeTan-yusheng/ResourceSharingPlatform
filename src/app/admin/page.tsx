@@ -44,7 +44,7 @@ export default async function AdminPage() {
             <Badge>超级管理员</Badge>
           </div>
           <CardDescription>
-            当前管理员：{user.nickname}（{user.email}）· 下载与组题导出不限次数
+            当前管理员：{user.nickname}（{user.email}）· 下载不限次数
           </CardDescription>
         </CardHeader>
       </Card>

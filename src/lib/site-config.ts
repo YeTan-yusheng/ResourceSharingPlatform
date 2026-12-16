@@ -2,9 +2,7 @@ import { prisma } from "./prisma";
 
 export interface QuotaConfig {
   dailyDownloadLimit: number;
-  dailyExportLimit: number;
   adminDailyDownloadLimit: number;
-  adminDailyExportLimit: number;
 }
 
 export interface DonationConfig {
@@ -25,16 +23,12 @@ export interface AiRuntimeStatus {
   models: {
     review: string;
     ocr: string;
-    extract: string;
-    explain: string;
   };
 }
 
 export const DEFAULT_QUOTA_CONFIG: QuotaConfig = {
   dailyDownloadLimit: 5,
-  dailyExportLimit: 3,
   adminDailyDownloadLimit: 20,
-  adminDailyExportLimit: 10,
 };
 
 export const DEFAULT_DONATION_CONFIG: DonationConfig = {
@@ -67,12 +61,7 @@ export async function getQuotaConfig(): Promise<QuotaConfig> {
   const rows = await prisma.siteConfig.findMany({
     where: {
       key: {
-        in: [
-          "daily_download_limit",
-          "daily_export_limit",
-          "admin_daily_download_limit",
-          "admin_daily_export_limit",
-        ],
+        in: ["daily_download_limit", "admin_daily_download_limit"],
       },
     },
   });
@@ -82,17 +71,9 @@ export async function getQuotaConfig(): Promise<QuotaConfig> {
       byKey.get("daily_download_limit"),
       DEFAULT_QUOTA_CONFIG.dailyDownloadLimit
     ),
-    dailyExportLimit: extractLimit(
-      byKey.get("daily_export_limit"),
-      DEFAULT_QUOTA_CONFIG.dailyExportLimit
-    ),
     adminDailyDownloadLimit: extractLimit(
       byKey.get("admin_daily_download_limit"),
       DEFAULT_QUOTA_CONFIG.adminDailyDownloadLimit
-    ),
-    adminDailyExportLimit: extractLimit(
-      byKey.get("admin_daily_export_limit"),
-      DEFAULT_QUOTA_CONFIG.adminDailyExportLimit
     ),
   };
 }
@@ -121,13 +102,6 @@ export async function updateQuotaConfig(
       description: "普通用户每日默认下载资料次数上限",
     });
   }
-  if (input.dailyExportLimit !== undefined) {
-    pairs.push({
-      key: "daily_export_limit",
-      value: { limit: checkLimit(input.dailyExportLimit, "普通用户每日导出限额") },
-      description: "普通用户每日默认组题导出次数上限",
-    });
-  }
   if (input.adminDailyDownloadLimit !== undefined) {
     pairs.push({
       key: "admin_daily_download_limit",
@@ -135,15 +109,6 @@ export async function updateQuotaConfig(
         limit: checkLimit(input.adminDailyDownloadLimit, "普通管理员每日下载限额"),
       },
       description: "普通管理员每日默认下载资料次数上限",
-    });
-  }
-  if (input.adminDailyExportLimit !== undefined) {
-    pairs.push({
-      key: "admin_daily_export_limit",
-      value: {
-        limit: checkLimit(input.adminDailyExportLimit, "普通管理员每日导出限额"),
-      },
-      description: "普通管理员每日默认组题导出次数上限",
     });
   }
 
@@ -230,8 +195,6 @@ export function getAiModelsFromEnv() {
   return {
     review: process.env.AI_MODEL_REVIEW || "qwen3.5-flash",
     ocr: process.env.AI_MODEL_OCR || "qwen-vl-ocr",
-    extract: process.env.AI_MODEL_EXTRACT || "qwen3.5-flash",
-    explain: process.env.AI_MODEL_EXPLAIN || "qwen-plus",
   };
 }
 

@@ -359,6 +359,12 @@ async function main() {
   }
 
   // 6. 默认站点配置
+  await prisma.siteConfig.deleteMany({
+    where: {
+      key: { in: ["daily_export_limit", "admin_daily_export_limit"] },
+    },
+  });
+
   const defaultConfigs = [
     {
       key: "daily_download_limit",
@@ -366,19 +372,9 @@ async function main() {
       description: "普通用户每日默认下载资料次数上限",
     },
     {
-      key: "daily_export_limit",
-      valueJson: { limit: 3 },
-      description: "普通用户每日默认组题导出次数上限",
-    },
-    {
       key: "admin_daily_download_limit",
       valueJson: { limit: 20 },
       description: "普通管理员每日默认下载资料次数上限",
-    },
-    {
-      key: "admin_daily_export_limit",
-      valueJson: { limit: 10 },
-      description: "普通管理员每日默认组题导出次数上限",
     },
     {
       key: "ai_enabled",

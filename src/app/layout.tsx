@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s | 青理知库 QUT-Hub",
   },
   description:
-    "青岛理工大学（黄岛校区软件工程起步，逐步覆盖全校）学习资料共享、在线预览批注与题库刷题平台。",
+    "青岛理工大学（黄岛校区软件工程起步，逐步覆盖全校）学习资料共享、在线预览批注与个人笔记平台。",
   applicationName: "青理知库 QUT-Hub",
   appleWebApp: {
     capable: true,

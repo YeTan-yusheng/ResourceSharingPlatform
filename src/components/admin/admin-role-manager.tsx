@@ -116,7 +116,7 @@ export function AdminRoleManager() {
           普通管理员设置
         </CardTitle>
         <CardDescription>
-          普通管理员可进入审核台，且享有高于普通用户的每日下载（20 次）与组题导出（10 次）额度；超级管理员不限次数。
+          普通管理员可进入审核台，且享有高于普通用户的每日下载额度（默认 20 次，可在配额配置中动态调整）；超级管理员不限次数。
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

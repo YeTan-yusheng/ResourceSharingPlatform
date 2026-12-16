@@ -114,7 +114,7 @@ export function AdminAiConfig({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--muted)]/50 p-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--muted)]/50 p-3">
           <div>
             <p className="text-[var(--muted-foreground)]">AI 一键初审</p>
             <p className="mt-0.5 font-semibold">{status.models.review}</p>
@@ -122,14 +122,6 @@ export function AdminAiConfig({
           <div>
             <p className="text-[var(--muted-foreground)]">扫描件 OCR</p>
             <p className="mt-0.5 font-semibold">{status.models.ocr}</p>
-          </div>
-          <div>
-            <p className="text-[var(--muted-foreground)]">试卷拆题草稿</p>
-            <p className="mt-0.5 font-semibold">{status.models.extract}</p>
-          </div>
-          <div>
-            <p className="text-[var(--muted-foreground)]">错题按需讲题</p>
-            <p className="mt-0.5 font-semibold">{status.models.explain}</p>
           </div>
         </div>
 

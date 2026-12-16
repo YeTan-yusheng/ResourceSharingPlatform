@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "青理知库 QUT-Hub",
     short_name: "青理知库",
-    description: "青岛理工大学学习资源共享与题库刷题平台",
+    description: "青岛理工大学学习资源共享与在线批注笔记平台",
     start_url: "/",
     display: "standalone",
     background_color: "#f8fafc",

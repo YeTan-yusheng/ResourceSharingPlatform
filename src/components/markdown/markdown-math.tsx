@@ -1,10 +1,12 @@
 "use client";
 
 import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
+import "highlight.js/styles/github-dark.css";
 import { cn } from "@/lib/utils";
 
 function isSafeUrl(url?: string): boolean {
@@ -24,9 +26,9 @@ export function MarkdownMath({
       className={cn(
         "prose-math text-sm leading-relaxed text-[var(--foreground)] break-words",
         "[&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1",
-        "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[var(--muted)] [&_pre]:p-2.5 [&_pre]:text-xs",
+        "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#0d1117] [&_pre]:p-3 [&_pre]:text-xs [&_pre]:text-slate-100",
         "[&_code]:rounded [&_code]:bg-[var(--muted)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs",
-        "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
+        "[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-slate-100",
         "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
         "[&_blockquote]:border-l-2 [&_blockquote]:border-[var(--primary)]/50 [&_blockquote]:pl-3 [&_blockquote]:text-[var(--muted-foreground)]",
         "[&_table]:block [&_table]:overflow-x-auto [&_table]:text-xs [&_th]:border [&_th]:px-2 [&_th]:py-1 [&_td]:border [&_td]:px-2 [&_td]:py-1",
@@ -37,7 +39,7 @@ export function MarkdownMath({
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeHighlight]}
         components={{
           a: ({ href, children }) => {
             if (!isSafeUrl(href)) {

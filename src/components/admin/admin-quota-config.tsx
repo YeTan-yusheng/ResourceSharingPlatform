@@ -59,10 +59,10 @@ export function AdminQuotaConfig({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Gauge className="h-4 w-4 text-[var(--primary)]" />
-          每日下载与组题导出配额配置
+          每日下载配额配置
         </CardTitle>
         <CardDescription>
-          超级管理员默认不限次数；普通管理员与普通用户的每日默认上限可在此动态调整（24 小时内重复下载同一资料不重复扣额）。
+          超级管理员默认不限次数；普通管理员与普通用户的每日默认下载上限可在此动态调整（24 小时内重复下载同一资料不重复扣额）。
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -101,25 +101,6 @@ export function AdminQuotaConfig({
 
             <label className="flex flex-col gap-1 text-xs">
               <span className="text-[var(--muted-foreground)]">
-                普通用户 · 每日组题导出上限（次）
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                value={form.dailyExportLimit}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    dailyExportLimit: Number(e.target.value) || 1,
-                  }))
-                }
-                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-xs">
-              <span className="text-[var(--muted-foreground)]">
                 普通管理员 · 每日下载上限（次）
               </span>
               <input
@@ -131,25 +112,6 @@ export function AdminQuotaConfig({
                   setForm((p) => ({
                     ...p,
                     adminDailyDownloadLimit: Number(e.target.value) || 1,
-                  }))
-                }
-                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-xs">
-              <span className="text-[var(--muted-foreground)]">
-                普通管理员 · 每日组题导出上限（次）
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                value={form.adminDailyExportLimit}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    adminDailyExportLimit: Number(e.target.value) || 1,
                   }))
                 }
                 className="h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm"

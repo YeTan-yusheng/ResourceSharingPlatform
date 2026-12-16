@@ -320,7 +320,7 @@ export function StudyPanel({
           <>
             {notes.length === 0 && !composerOpen ? (
               <div className="rounded-xl border border-dashed border-[var(--border)] p-5 text-center text-xs text-[var(--muted-foreground)]">
-                暂无笔记，点击右上角「记笔记」记录当前第 {currentPage} 页的推导或错题心得。
+                暂无笔记，点击右上角「记笔记」记录当前第 {currentPage} 页的推导或复习心得。
               </div>
             ) : (
               notes.map((note) => (

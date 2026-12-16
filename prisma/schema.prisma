@@ -78,36 +78,10 @@ enum AnnotationType {
   PIN
 }
 
-enum QuestionType {
-  SINGLE_CHOICE
-  MULTI_CHOICE
-  TRUE_FALSE
-  FILL_BLANK
-  SHORT_ANSWER
-}
-
-enum FeedbackStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-}
-
 enum ReportStatus {
   PENDING
   RESOLVED
   DISMISSED
-}
-
-enum ExportAnswerMode {
-  NO_ANSWER
-  ANSWERS_AT_END
-  INLINE_ANSWERS
-}
-
-enum ExportFormat {
-  PDF
-  MARKDOWN
-  DOCX
 }
 
 model School {
@@ -127,7 +101,6 @@ model School {
   courses   Course[]
   users     User[]
   resources Resource[]
-  questions Question[]
 }
 
 model Campus {
@@ -200,8 +173,6 @@ model Course {
   campus       Campus?       @relation(fields: [campusId], references: [id], onDelete: SetNull)
   majors       CourseMajor[]
   resources    Resource[]
-  questions    Question[]
-  exportPapers ExportPaper[]
 
   @@unique([schoolId, code])
   @@index([schoolId, isPublicBase])
@@ -243,11 +214,6 @@ model User {
   annotations      ResourceAnnotation[]
   notes            ResourceNote[]
   downloadLogs     DownloadLog[]
-  createdQuestions Question[]
-  questionRecords  UserQuestionRecord[]
-  feedbacks        QuestionFeedback[]   @relation("FeedbackAuthor")
-  handledFeedbacks QuestionFeedback[]   @relation("FeedbackReviewer")
-  exportPapers     ExportPaper[]
   reports          Report[]             @relation("ReportAuthor")
   handledReports   Report[]             @relation("ReportHandler")
 }
@@ -292,7 +258,6 @@ model Resource {
   annotations  ResourceAnnotation[]
   notes        ResourceNote[]
   downloadLogs DownloadLog[]
-  questions    Question[]
   reports      Report[]
 
   @@index([schoolId, courseId, status])
@@ -369,89 +334,6 @@ model DownloadLog {
 
   @@index([userId, logDate])
   @@index([userId, resourceId, createdAt])
-}
-
-model Question {
-  id               String       @id @default(cuid())
-  schoolId         String
-  courseId         String
-  sourceResourceId String?
-  type             QuestionType
-  chapter          String?
-  difficulty       Int          @default(2)
-  stem             String
-  optionsJson      Json?
-  answer           String
-  explanation      String?
-  isPublished      Boolean      @default(true)
-  createdById      String?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
-
-  school         School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  course         Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  sourceResource Resource?            @relation(fields: [sourceResourceId], references: [id], onDelete: SetNull)
-  createdBy      User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  userRecords    UserQuestionRecord[]
-  feedbacks      QuestionFeedback[]
-
-  @@index([courseId, type, isPublished])
-}
-
-model UserQuestionRecord {
-  id                 String   @id @default(cuid())
-  userId             String
-  questionId         String
-  isCorrect          Boolean
-  lastAnswer         String?
-  wrongCount         Int      @default(0)
-  consecutiveCorrect Int      @default(0)
-  inWrongBook        Boolean  @default(false)
-  isBookmarked       Boolean  @default(false)
-  updatedAt          DateTime @updatedAt
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, questionId])
-  @@index([userId, inWrongBook])
-}
-
-model QuestionFeedback {
-  id              String         @id @default(cuid())
-  questionId      String
-  userId          String
-  content         String
-  suggestedAnswer String?
-  status          FeedbackStatus @default(PENDING)
-  reviewerId      String?
-  reviewNote      String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  user     User     @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
-  reviewer User?    @relation("FeedbackReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-}
-
-model ExportPaper {
-  id          String           @id @default(cuid())
-  userId      String
-  courseId    String?
-  title       String
-  questionIds String[]
-  answerMode  ExportAnswerMode @default(ANSWERS_AT_END)
-  format      ExportFormat     @default(PDF)
-  logDate     String
-  fileKey     String?
-  createdAt   DateTime         @default(now())
-
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
-
-  @@index([userId, logDate])
 }
 
 model Report {

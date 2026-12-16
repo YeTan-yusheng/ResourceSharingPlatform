@@ -119,12 +119,6 @@ export interface DailyQuota {
     used: number;
     remaining: number | null;
   };
-  export: {
-    unlimited: boolean;
-    limit: number | null;
-    used: number;
-    remaining: number | null;
-  };
 }
 
 export async function getUserDailyQuota(
@@ -134,14 +128,9 @@ export async function getUserDailyQuota(
 ): Promise<DailyQuota> {
   const today = getTodayDateString();
 
-  const [usedDownloads, usedExports] = await Promise.all([
-    prisma.downloadLog.count({
-      where: { userId, logDate: today, quotaDeducted: true },
-    }),
-    prisma.exportPaper.count({
-      where: { userId, logDate: today },
-    }),
-  ]);
+  const usedDownloads = await prisma.downloadLog.count({
+    where: { userId, logDate: today, quotaDeducted: true },
+  });
 
   if (role === "SUPER_ADMIN") {
     return {
@@ -155,12 +144,6 @@ export async function getUserDailyQuota(
         used: usedDownloads,
         remaining: null,
       },
-      export: {
-        unlimited: true,
-        limit: null,
-        used: usedExports,
-        remaining: null,
-      },
     };
   }
 
@@ -168,28 +151,18 @@ export async function getUserDailyQuota(
   const downloadCfgKey = isAdmin
     ? "admin_daily_download_limit"
     : "daily_download_limit";
-  const exportCfgKey = isAdmin
-    ? "admin_daily_export_limit"
-    : "daily_export_limit";
 
-  const [downloadCfg, exportCfg] = await Promise.all([
-    prisma.siteConfig.findUnique({ where: { key: downloadCfgKey } }),
-    prisma.siteConfig.findUnique({ where: { key: exportCfgKey } }),
-  ]);
+  const downloadCfg = await prisma.siteConfig.findUnique({
+    where: { key: downloadCfgKey },
+  });
 
   const defaultDownload = isAdmin ? 20 : 5;
-  const defaultExport = isAdmin ? 10 : 3;
 
   const baseDownloadLimit =
     typeof (downloadCfg?.valueJson as { limit?: unknown } | null)?.limit ===
     "number"
       ? (downloadCfg?.valueJson as { limit: number }).limit
       : defaultDownload;
-  const exportLimit =
-    typeof (exportCfg?.valueJson as { limit?: unknown } | null)?.limit ===
-    "number"
-      ? (exportCfg?.valueJson as { limit: number }).limit
-      : defaultExport;
 
   const downloadLimit = Math.max(0, baseDownloadLimit + dailyDownloadBonus);
 
@@ -203,12 +176,6 @@ export async function getUserDailyQuota(
       bonus: dailyDownloadBonus,
       used: usedDownloads,
       remaining: Math.max(0, downloadLimit - usedDownloads),
-    },
-    export: {
-      unlimited: false,
-      limit: exportLimit,
-      used: usedExports,
-      remaining: Math.max(0, exportLimit - usedExports),
     },
   };
 }
