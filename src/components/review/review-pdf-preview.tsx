@@ -10,32 +10,63 @@ import {
   FileWarning,
   Loader2,
 } from "lucide-react";
+import { MarkdownMath } from "@/components/markdown/markdown-math";
 
 export function ReviewPdfPreview({
   resourceId,
   hasPreviewPdf,
+  fileExt,
   onRegisterCaptureThumbnails,
 }: {
   resourceId: string;
   hasPreviewPdf: boolean;
+  fileExt?: string;
   onRegisterCaptureThumbnails?: (
     fn: (() => Promise<string[]>) | null
   ) => void;
 }) {
+  const isMarkdown = !hasPreviewPdf && fileExt === "md";
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
+  const [markdownText, setMarkdownText] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [numPages, setNumPages] = useState(0);
-  const [loading, setLoading] = useState(hasPreviewPdf);
+  const [loading, setLoading] = useState(hasPreviewPdf || isMarkdown);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setPageNumber(1);
     setNumPages(0);
     setPdfDoc(null);
+    setMarkdownText(null);
     pdfDocRef.current = null;
+
+    if (isMarkdown) {
+      let cancelled = false;
+      setLoading(true);
+      setError(null);
+      fetch(`/api/resources/${resourceId}/preview`, { cache: "no-store" })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("fetch failed");
+          return res.text();
+        })
+        .then((text) => {
+          if (!cancelled) setMarkdownText(text);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setError("Markdown 原文加载失败，可点击右上角全屏预览或直接人工审核。");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     if (!hasPreviewPdf) {
       setLoading(false);
@@ -87,7 +118,7 @@ export function ReviewPdfPreview({
         toDestroy?.destroy().catch(() => null);
       }, 0);
     };
-  }, [resourceId, hasPreviewPdf]);
+  }, [resourceId, hasPreviewPdf, isMarkdown]);
 
   useEffect(() => {
     if (!pdfDoc) return;
@@ -163,6 +194,37 @@ export function ReviewPdfPreview({
     onRegisterCaptureThumbnails(pdfDoc ? captureThumbnails : null);
     return () => onRegisterCaptureThumbnails(null);
   }, [pdfDoc, captureThumbnails, onRegisterCaptureThumbnails]);
+
+  if (isMarkdown) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--muted)]/40 px-2.5 py-1.5 text-xs">
+          <span>Markdown 原文审阅</span>
+          <Link
+            href={`/resources/${resourceId}/read`}
+            target="_blank"
+            className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+          >
+            <ExternalLink className="h-3 w-3" />
+            全屏预览
+          </Link>
+        </div>
+
+        <div className="max-h-[420px] min-h-72 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+          {loading ? (
+            <div className="flex h-64 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-foreground)]">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--primary)]" />
+              <span>正在加载 Markdown 内容...</span>
+            </div>
+          ) : error ? (
+            <p className="px-4 py-12 text-center text-xs text-red-600">{error}</p>
+          ) : (
+            <MarkdownMath content={markdownText ?? ""} className="text-xs" />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (!hasPreviewPdf) {
     return (

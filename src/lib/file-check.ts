@@ -7,7 +7,7 @@ export const MAX_UPLOAD_SIZE_MB =
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 export const MAX_IMAGE_COUNT = 30;
 
-export type DetectedFileKind = "pdf" | "docx" | "pptx" | "jpg" | "png";
+export type DetectedFileKind = "pdf" | "docx" | "pptx" | "md" | "jpg" | "png";
 
 export function getFileExt(fileName: string): string {
   const idx = fileName.lastIndexOf(".");
@@ -89,6 +89,36 @@ export async function validatePdfBuffer(
     }
     return { ok: false, error: "PDF 文件已损坏或格式不受支持" };
   }
+}
+
+export function validateMarkdownBuffer(
+  buf: Buffer
+): { ok: true; text: string } | { ok: false; error: string } {
+  if (buf.length === 0) {
+    return { ok: false, error: "Markdown 文件不能为空" };
+  }
+  if (
+    buf.includes(0x00) ||
+    isPdfMagic(buf) ||
+    isZipMagic(buf) ||
+    isPngMagic(buf) ||
+    isJpegMagic(buf)
+  ) {
+    return { ok: false, error: "文件内容不是有效的 Markdown 纯文本文件" };
+  }
+  const hasBom =
+    buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+  const payload = hasBom ? buf.subarray(3) : buf;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(payload);
+  } catch {
+    return { ok: false, error: "Markdown 文件必须为有效的 UTF-8 编码纯文本" };
+  }
+  if (text.trim().length === 0) {
+    return { ok: false, error: "Markdown 文件内容为空，请补充内容后再上传" };
+  }
+  return { ok: true, text };
 }
 
 export function computeSha256(buf: Buffer): string {

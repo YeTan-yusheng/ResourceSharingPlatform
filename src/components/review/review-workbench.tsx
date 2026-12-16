@@ -543,7 +543,9 @@ export function ReviewWorkbench() {
               <div className="grid gap-4 xl:grid-cols-2">
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">PDF 在线审阅</CardTitle>
+                    <CardTitle className="text-sm">
+                      {selected.fileExt === "md" ? "Markdown 在线审阅" : "PDF 在线审阅"}
+                    </CardTitle>
                     <CardDescription className="text-xs">
                       {selected.originalFileName} ·{" "}
                       {formatFileSize(selected.fileSize)}
@@ -554,6 +556,7 @@ export function ReviewWorkbench() {
                     <ReviewPdfPreview
                       resourceId={selected.id}
                       hasPreviewPdf={Boolean(selected.previewPdfKey)}
+                      fileExt={selected.fileExt}
                       onRegisterCaptureThumbnails={(fn) => {
                         captureThumbsRef.current = fn;
                       }}

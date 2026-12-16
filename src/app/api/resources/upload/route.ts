@@ -18,6 +18,7 @@ import {
   MAX_IMAGE_COUNT,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_SIZE_MB,
+  validateMarkdownBuffer,
   validateOoxmlBuffer,
   validatePdfBuffer,
 } from "@/lib/file-check";
@@ -286,14 +287,20 @@ export async function POST(request: NextRequest) {
   } else {
     if (rawFiles.length > 1) {
       return NextResponse.json(
-        { error: "文档类资料每次仅支持上传 1 份 PDF、DOCX 或 PPTX" },
+        { error: "文档类资料每次仅支持上传 1 份 PDF、DOCX、PPTX 或 MD" },
         { status: 400 }
       );
     }
 
-    if (firstExt !== "pdf" && firstExt !== "docx" && firstExt !== "pptx") {
+    const isMdExt = firstExt === "md" || firstExt === "markdown";
+    if (
+      firstExt !== "pdf" &&
+      firstExt !== "docx" &&
+      firstExt !== "pptx" &&
+      !isMdExt
+    ) {
       return NextResponse.json(
-        { error: "仅支持上传 PDF、DOCX、PPTX 文档或 JPG/PNG 图片集" },
+        { error: "仅支持上传 PDF、DOCX、PPTX、MD 文档或 JPG/PNG 图片集" },
         { status: 400 }
       );
     }
@@ -309,6 +316,13 @@ export async function POST(request: NextRequest) {
       pageCount = check.pageCount;
       finalMime = "application/pdf";
       previewPdfBuffer = buf;
+    } else if (isMdExt) {
+      const mdCheck = validateMarkdownBuffer(buf);
+      if (!mdCheck.ok) {
+        return NextResponse.json({ error: mdCheck.error }, { status: 400 });
+      }
+      finalExt = "md";
+      finalMime = "text/markdown; charset=utf-8";
     } else {
       const ooxml = await validateOoxmlBuffer(buf, firstExt);
       if (!ooxml.ok) {
@@ -446,7 +460,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         resource: created.resource,
-        previewReady: Boolean(created.resource.previewPdfKey),
+        previewReady:
+          Boolean(created.resource.previewPdfKey) ||
+          created.resource.fileExt === "md",
         previewPending,
         courseRequestCreated: created.courseRequestCreated,
       },

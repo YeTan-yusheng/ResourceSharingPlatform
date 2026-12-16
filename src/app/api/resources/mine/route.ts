@@ -45,7 +45,7 @@ export async function GET() {
       fileExt: r.fileExt,
       fileSize: r.fileSize,
       pageCount: r.pageCount,
-      previewReady: Boolean(r.previewPdfKey),
+      previewReady: Boolean(r.previewPdfKey) || r.fileExt === "md",
       status: r.status,
       createdAt: r.createdAt.toISOString(),
       course: r.course,

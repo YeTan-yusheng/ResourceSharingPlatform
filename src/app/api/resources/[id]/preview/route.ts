@@ -9,16 +9,22 @@ function buildPreviewHeaders(
     status: string;
     originalFileName: string;
     title: string;
+    fileExt: string;
+    previewPdfKey: string | null;
   },
   extra?: Record<string, string>
 ): Headers {
-  const baseName = resource.originalFileName.replace(/\.[^.]+$/, "") || resource.title;
-  const pdfFileName = `${baseName}.pdf`;
+  const baseName =
+    resource.originalFileName.replace(/\.[^.]+$/, "") || resource.title;
+  const isMarkdown = !resource.previewPdfKey && resource.fileExt === "md";
+  const previewFileName = isMarkdown ? `${baseName}.md` : `${baseName}.pdf`;
   const headers = new Headers({
-    "Content-Type": "application/pdf",
-    "Accept-Ranges": "bytes",
+    "Content-Type": isMarkdown
+      ? "text/markdown; charset=utf-8"
+      : "application/pdf",
+    ...(isMarkdown ? {} : { "Accept-Ranges": "bytes" }),
     "X-Content-Type-Options": "nosniff",
-    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(pdfFileName)}`,
+    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(previewFileName)}`,
     "Cache-Control":
       resource.status === "PUBLISHED" ? "private, max-age=300" : "no-store",
   });
@@ -73,23 +79,38 @@ async function resolvePreviewContext(id: string) {
       id: true,
       status: true,
       uploaderId: true,
+      storageKey: true,
       previewPdfKey: true,
+      fileExt: true,
       originalFileName: true,
       title: true,
     },
   });
 
-  if (!resource || !canAccessResource(resource, user) || !resource.previewPdfKey) {
+  if (!resource || !canAccessResource(resource, user)) {
+    return null;
+  }
+
+  const targetKey =
+    resource.previewPdfKey ||
+    (resource.fileExt === "md" ? resource.storageKey : null);
+  if (!targetKey) {
     return null;
   }
 
   const storage = getStorageAdapter();
-  const meta = await storage.getObjectMeta(resource.previewPdfKey);
+  const meta = await storage.getObjectMeta(targetKey);
   if (!meta) {
     return null;
   }
 
-  return { resource, storage, size: meta.size, key: resource.previewPdfKey };
+  return {
+    resource,
+    storage,
+    size: meta.size,
+    key: targetKey,
+    isMarkdown: !resource.previewPdfKey && resource.fileExt === "md",
+  };
 }
 
 export async function HEAD(
@@ -127,7 +148,7 @@ export async function GET(
   }
 
   const rangeHeader = request.headers.get("range");
-  if (!rangeHeader) {
+  if (ctx.isMarkdown || !rangeHeader) {
     const fullBuffer = await ctx.storage.getObject(ctx.key);
     const headers = buildPreviewHeaders(ctx.resource, {
       "Content-Length": String(fullBuffer.length),

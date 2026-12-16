@@ -159,6 +159,12 @@ export async function runAiResourceReview(params: {
   let extractedText = "";
   if (isPreviewPdf || meta.fileExt === "pdf") {
     extractedText = await extractTextFromPdfBuffer(fileBuffer);
+  } else if (meta.fileExt === "md") {
+    extractedText = fileBuffer
+      .toString("utf8")
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .slice(0, MAX_EXTRACTED_CHARS);
   } else if (meta.fileExt === "docx" || meta.fileExt === "pptx") {
     extractedText = await extractTextFromOoxmlBuffer(fileBuffer, meta.fileExt);
   }

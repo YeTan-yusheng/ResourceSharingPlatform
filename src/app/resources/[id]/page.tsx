@@ -212,7 +212,9 @@ export default async function ResourceDetailPage({
             <ResourceDownloadAction
               resourceId={resource.id}
               previewHref={`/resources/${resource.id}/read`}
-              hasPreview={Boolean(resource.previewPdfKey)}
+              hasPreview={
+                Boolean(resource.previewPdfKey) || resource.fileExt === "md"
+              }
             />
             <div>
               <Button type="button" variant="ghost" disabled className="gap-1.5 text-[var(--muted-foreground)]">

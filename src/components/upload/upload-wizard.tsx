@@ -207,11 +207,11 @@ export function UploadWizard({
     );
     const singleDoc =
       list.length === 1 &&
-      ["pdf", "docx", "pptx"].includes(getExt(list[0].name));
+      ["pdf", "docx", "pptx", "md", "markdown"].includes(getExt(list[0].name));
 
     if (!allImages && !singleDoc) {
       setFileError(
-        "请上传 1 份 PDF / DOCX / PPTX 文档，或选择多张 JPG / PNG 图片集（勿混传）"
+        "请上传 1 份 PDF / DOCX / PPTX / MD 文档，或选择多张 JPG / PNG 图片集（勿混传）"
       );
       return;
     }
@@ -434,7 +434,7 @@ export function UploadWizard({
                         )}
                         <span>·</span>
                         <span>
-                          {item.previewReady ? "预览已就绪" : "待生成预览 PDF"}
+                          {item.previewReady ? "预览已就绪" : "待生成预览"}
                         </span>
                       </div>
                       {item.status === "REJECTED" && item.latestReview?.comment && (
@@ -465,7 +465,7 @@ export function UploadWizard({
               <p>
                 • 在线预览状态：
                 {submitSuccess.previewReady
-                  ? "已完成预览 PDF 生成"
+                  ? "在线预览已就绪"
                   : submitSuccess.previewPending
                     ? "已保存原文件（Office 预览转换器暂未连接，后续可补转）"
                     : "待处理"}
@@ -548,7 +548,7 @@ export function UploadWizard({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.docx,.pptx,.jpg,.jpeg,.png"
+                  accept=".pdf,.docx,.pptx,.md,.markdown,.jpg,.jpeg,.png"
                   className="hidden"
                   onChange={(e) => {
                     handleFilesSelected(e.target.files);
@@ -563,10 +563,10 @@ export function UploadWizard({
                 >
                   <UploadCloud className="h-8 w-8 text-[var(--primary)]" />
                   <p className="text-sm font-medium">
-                    点击选择 PDF / Word / PPT，或试卷照片集
+                    点击选择 PDF / Word / PPT / Markdown，或试卷照片集
                   </p>
                   <p className="text-xs text-[var(--muted-foreground)]">
-                    支持单份 .pdf / .docx / .pptx，或最多 30 张 .jpg / .png（自动合并为 PDF），总大小 ≤ {maxUploadMb} MB
+                    支持单份 .pdf / .docx / .pptx / .md，或最多 30 张 .jpg / .png（自动合并为 PDF），总大小 ≤ {maxUploadMb} MB
                   </p>
                 </button>
 
