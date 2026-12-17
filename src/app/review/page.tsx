@@ -7,12 +7,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ReviewWorkbench } from "@/components/review/review-workbench";
+import { ReviewTabs } from "@/components/review/review-tabs";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReviewPage() {
+export default async function ReviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login?next=/review");
@@ -20,6 +24,9 @@ export default async function ReviewPage() {
   if (!hasRole(user.role, ["ADMIN", "SUPER_ADMIN"])) {
     redirect("/403");
   }
+
+  const sp = await searchParams;
+  const initialTab = sp.tab === "reports" ? "reports" : "resources";
 
   return (
     <div className="space-y-4">
@@ -35,12 +42,12 @@ export default async function ReviewPage() {
             </Badge>
           </div>
           <CardDescription>
-            当前操作人：{user.nickname}（{user.email}）· 支持 AI 一键初审体检、人工元信息核对与高置信绿灯批量放行
+            当前操作人：{user.nickname}（{user.email}）· 支持 AI 一键初审体检、人工元信息核对、高置信绿灯批量放行及侵权举报下架
           </CardDescription>
         </CardHeader>
       </Card>
 
-      <ReviewWorkbench />
+      <ReviewTabs initialTab={initialTab} />
     </div>
   );
 }

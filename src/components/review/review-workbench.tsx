@@ -334,6 +334,34 @@ export function ReviewWorkbench() {
     }
   };
 
+  const handleTakedown = async () => {
+    if (!selected) return;
+    setDeciding(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/review/resources/${selected.id}/takedown`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "TAKEDOWN",
+          comment: comment.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setBanner({ type: "err", text: data.error || "下架失败" });
+        return;
+      }
+      setBanner({
+        type: "ok",
+        text: "已执行秒级下架！该资料现已从前台隐藏并记录留痕。",
+      });
+      await loadList(false);
+    } finally {
+      setDeciding(false);
+    }
+  };
+
   const handleBatchApprove = async () => {
     setBatchRunning(true);
     setBanner(null);
@@ -873,6 +901,18 @@ export function ReviewWorkbench() {
                   </div>
 
                   <div className="flex flex-wrap justify-end gap-2 pt-1">
+                    {selected.status === "PUBLISHED" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={deciding}
+                        onClick={handleTakedown}
+                        className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/30"
+                      >
+                        <ShieldAlert className="h-4 w-4" />
+                        秒级下架
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"

@@ -41,24 +41,24 @@ export default async function HomePage({
   };
 
   try {
-    const [catData, resData] = await Promise.all([
-      getCatalogData(),
-      queryPublishedResources({
-        q: pickParam(sp, "q"),
-        schoolCode: pickParam(sp, "school"),
-        campusId: pickParam(sp, "campus"),
-        collegeId: pickParam(sp, "college"),
-        majorId: pickParam(sp, "major"),
-        courseId: pickParam(sp, "course"),
-        scope: pickParam(sp, "scope"),
-        academicYear: pickParam(sp, "academicYear"),
-        semester: pickParam(sp, "semester"),
-        resourceType: pickParam(sp, "resourceType"),
-        answerType: pickParam(sp, "answerType"),
-        sort: pickParam(sp, "sort"),
-        page: Number(pickParam(sp, "page")) || 1,
-      }),
-    ]);
+    const catData = await getCatalogData();
+    const effectiveSchoolCode =
+      pickParam(sp, "school") ?? catData.schools[0]?.code;
+    const resData = await queryPublishedResources({
+      q: pickParam(sp, "q"),
+      schoolCode: effectiveSchoolCode,
+      campusId: pickParam(sp, "campus"),
+      collegeId: pickParam(sp, "college"),
+      majorId: pickParam(sp, "major"),
+      courseId: pickParam(sp, "course"),
+      scope: pickParam(sp, "scope"),
+      academicYear: pickParam(sp, "academicYear"),
+      semester: pickParam(sp, "semester"),
+      resourceType: pickParam(sp, "resourceType"),
+      answerType: pickParam(sp, "answerType"),
+      sort: pickParam(sp, "sort"),
+      page: Number(pickParam(sp, "page")) || 1,
+    });
     catalog = catData;
     initialResult = resData;
   } catch {

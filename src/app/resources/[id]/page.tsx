@@ -6,12 +6,10 @@ import {
   Calendar,
   Download,
   Eye,
-  Flag,
   Sparkles,
   User as UserIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -20,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ResourceDownloadAction } from "@/components/resources/resource-download-action";
+import { ResourceReportAction } from "@/components/resources/resource-report-action";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccessResource } from "@/lib/resource-access";
@@ -216,12 +215,14 @@ export default async function ResourceDetailPage({
                 Boolean(resource.previewPdfKey) || resource.fileExt === "md"
               }
             />
-            <div>
-              <Button type="button" variant="ghost" disabled className="gap-1.5 text-[var(--muted-foreground)]">
-                <Flag className="h-4 w-4" />
-                侵权 / 违规举报（即将上线）
-              </Button>
-            </div>
+            {resource.status === "PUBLISHED" && (
+              <div>
+                <ResourceReportAction
+                  resourceId={resource.id}
+                  resourceTitle={resource.title}
+                />
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

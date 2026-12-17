@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quthub-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quthub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quthub_prod_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-quthub}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quthub} -d ${POSTGRES_DB:-quthub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: quthub-prod-gotenberg
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quthub-prod-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gotenberg:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-quthub}:${POSTGRES_PASSWORD:-quthub_prod_change_me}@postgres:5432/${POSTGRES_DB:-quthub}?schema=public
+      GOTENBERG_URL: http://gotenberg:3000
+      LOCAL_STORAGE_DIR: /app/storage
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      AUTO_SEED: ${AUTO_SEED:-false}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - storage_data:/app/storage
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+  storage_data:
