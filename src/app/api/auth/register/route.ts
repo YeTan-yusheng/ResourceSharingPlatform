@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/auth";
 
@@ -61,6 +62,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "学号长度不能超过 32 个字符" },
         { status: 400 }
+      );
+    }
+
+    const clientIp = getClientIp(request);
+    const regLimit = checkRateLimit(`register:ip:${clientIp}`, {
+      limit: 10,
+      windowMs: 10 * 60_000,
+    });
+    if (!regLimit.allowed) {
+      return NextResponse.json(
+        { error: "注册操作过于频繁，请稍后再试" },
+        { status: 429, headers: { "Retry-After": String(regLimit.retryAfterSec) } }
       );
     }
 

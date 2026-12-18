@@ -41,3 +41,6 @@ next-env.d.ts
 
 # pdfjs static assets (copied on postinstall)
 /public/pdfjs/
+
+# bundled production seed script
+/prisma/seed.cjs

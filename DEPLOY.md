@@ -36,7 +36,7 @@ docker compose -f docker-compose.prod.yml ps
 curl -s http://127.0.0.1:3000/api/health
 ```
 
-> **安全提醒**：首次登录 `admin@qut.edu.cn` 与 `manager@qut.edu.cn` 后请务必修改密码，或通过管理后台撤销测试账号。
+> **安全提醒**：若首次部署开启 `AUTO_SEED=true` 且未设置 `SEED_ADMIN_PASSWORD` / `SEED_MANAGER_PASSWORD`，系统会自动生成随机强密码并打印在 `docker logs quthub-prod-web` 中，首次登录后请务必修改密码或通过管理后台撤销测试账号。
 
 ---
 

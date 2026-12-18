@@ -1,17 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { access, mkdir, open, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { getAuthSecret } from "@/lib/auth-secret";
 import type { StorageAdapter } from "./types";
 
 function getLocalStorageSignSecret(): string {
-  const secret = process.env.AUTH_SECRET;
-  if (secret && secret.length >= 8) {
-    return secret;
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("生产环境必须配置 AUTH_SECRET 环境变量");
-  }
-  return "dev-local-storage-sign-secret";
+  return getAuthSecret();
 }
 
 export function signLocalStorageParams(params: {

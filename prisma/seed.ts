@@ -1,8 +1,26 @@
+import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 import { ensureSeedPdf } from "../src/lib/seed-pdfs";
 
 const prisma = new PrismaClient();
+
+function resolveSeedPassword(
+  envKey: string,
+  devFallback: string
+): { password: string; generated: boolean } {
+  const fromEnv = (process.env[envKey] || "").trim();
+  if (fromEnv) {
+    return { password: fromEnv, generated: false };
+  }
+  if (process.env.NODE_ENV === "production") {
+    return {
+      password: randomBytes(12).toString("base64url"),
+      generated: true,
+    };
+  }
+  return { password: devFallback, generated: false };
+}
 
 interface SeedCourseInput {
   code: string;
@@ -407,48 +425,79 @@ async function main() {
     });
   }
 
-  // 7. 默认测试角色账号（幂等创建，不覆盖已修改密码）
-  const superAdminHash = await hashPassword("Admin123456");
-  const superAdmin = await prisma.user.upsert({
+  // 7. 默认测试角色账号（幂等创建，不覆盖已修改密码；生产环境未配置环境变量时随机生成强密码）
+  const existingSuper = await prisma.user.findUnique({
     where: { email: "admin@qut.edu.cn" },
-    update: {
-      role: "SUPER_ADMIN",
-      schoolId: qut.id,
-      campusId: huangdao.id,
-      majorId: seMajor.id,
-      isActive: true,
-    },
-    create: {
-      email: "admin@qut.edu.cn",
-      passwordHash: superAdminHash,
-      nickname: "超级管理员",
-      role: "SUPER_ADMIN",
-      schoolId: qut.id,
-      campusId: huangdao.id,
-      majorId: seMajor.id,
-    },
+    select: { id: true },
   });
+  let superAdmin: { id: string };
+  if (existingSuper) {
+    superAdmin = await prisma.user.update({
+      where: { email: "admin@qut.edu.cn" },
+      data: {
+        role: "SUPER_ADMIN",
+        schoolId: qut.id,
+        campusId: huangdao.id,
+        majorId: seMajor.id,
+        isActive: true,
+      },
+      select: { id: true },
+    });
+  } else {
+    const superPwd = resolveSeedPassword("SEED_ADMIN_PASSWORD", "Admin123456");
+    superAdmin = await prisma.user.create({
+      data: {
+        email: "admin@qut.edu.cn",
+        passwordHash: await hashPassword(superPwd.password),
+        nickname: "超级管理员",
+        role: "SUPER_ADMIN",
+        schoolId: qut.id,
+        campusId: huangdao.id,
+        majorId: seMajor.id,
+      },
+      select: { id: true },
+    });
+    if (superPwd.generated) {
+      console.warn(
+        `[seed] 已为超级管理员 admin@qut.edu.cn 生成一次性初始密码：${superPwd.password}（请登录后立即修改）`
+      );
+    }
+  }
 
-  const managerHash = await hashPassword("Manager123");
-  await prisma.user.upsert({
+  const existingManager = await prisma.user.findUnique({
     where: { email: "manager@qut.edu.cn" },
-    update: {
-      role: "ADMIN",
-      schoolId: qut.id,
-      campusId: huangdao.id,
-      majorId: seMajor.id,
-      isActive: true,
-    },
-    create: {
-      email: "manager@qut.edu.cn",
-      passwordHash: managerHash,
-      nickname: "普通管理员",
-      role: "ADMIN",
-      schoolId: qut.id,
-      campusId: huangdao.id,
-      majorId: seMajor.id,
-    },
+    select: { id: true },
   });
+  if (existingManager) {
+    await prisma.user.update({
+      where: { email: "manager@qut.edu.cn" },
+      data: {
+        role: "ADMIN",
+        schoolId: qut.id,
+        campusId: huangdao.id,
+        majorId: seMajor.id,
+        isActive: true,
+      },
+    });
+  } else {
+    const mgrPwd = resolveSeedPassword("SEED_MANAGER_PASSWORD", "Manager123");
+    await prisma.user.create({
+      data: {
+        email: "manager@qut.edu.cn",
+        passwordHash: await hashPassword(mgrPwd.password),
+        nickname: "普通管理员",
+        role: "ADMIN",
+        schoolId: qut.id,
+        campusId: huangdao.id,
+        majorId: seMajor.id,
+      },
+    });
+    if (mgrPwd.generated) {
+      console.warn(
+        `[seed] 已为普通管理员 manager@qut.edu.cn 生成一次性初始密码：${mgrPwd.password}（请登录后立即修改）`
+      );
+    }
+  }
 
   // 清理旧版测试账号 reviewer@qut.edu.cn（若存在）
   await prisma.user.deleteMany({

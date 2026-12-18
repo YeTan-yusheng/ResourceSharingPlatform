@@ -12,10 +12,13 @@ export function canAccessResource(
   if (!user) {
     return false;
   }
-  if (resource.uploaderId === user.id) {
+  if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
     return true;
   }
-  return user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  if (resource.status === "TAKEDOWN") {
+    return false;
+  }
+  return resource.uploaderId === user.id;
 }
 
 export async function getAccessibleResource(

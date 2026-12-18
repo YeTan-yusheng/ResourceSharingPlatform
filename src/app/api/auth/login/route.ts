@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signSession } from "@/lib/session";
 import { setSessionCookie } from "@/lib/auth";
 
@@ -23,6 +24,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "请输入邮箱和密码" },
         { status: 400 }
+      );
+    }
+
+    const clientIp = getClientIp(request);
+    const ipLimit = checkRateLimit(`login:ip:${clientIp}`, {
+      limit: 20,
+      windowMs: 60_000,
+    });
+    const acctLimit = checkRateLimit(`login:acct:${clientIp}:${email}`, {
+      limit: 8,
+      windowMs: 60_000,
+    });
+    if (!ipLimit.allowed || !acctLimit.allowed) {
+      const retryAfter = !acctLimit.allowed
+        ? acctLimit.retryAfterSec
+        : !ipLimit.allowed
+          ? ipLimit.retryAfterSec
+          : 60;
+      return NextResponse.json(
+        { error: "登录尝试过于频繁，请稍后再试" },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
       );
     }
 

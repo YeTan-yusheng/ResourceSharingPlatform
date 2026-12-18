@@ -1,3 +1,5 @@
+import { getAuthSecret } from "@/lib/auth-secret";
+
 export type SessionRole = "USER" | "ADMIN" | "SUPER_ADMIN";
 
 export interface SessionPayload {
@@ -11,9 +13,7 @@ export const SESSION_COOKIE_NAME = "quthub_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function getSecretKeyBytes(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET || "dev-only-insecure-quthub-secret-change-me";
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(getAuthSecret());
 }
 
 function toBase64Url(bytes: Uint8Array): string {

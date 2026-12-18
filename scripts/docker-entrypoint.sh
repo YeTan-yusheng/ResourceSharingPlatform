@@ -6,7 +6,7 @@ npx prisma migrate deploy
 
 if [ "${AUTO_SEED:-false}" = "true" ]; then
   echo "[entrypoint] AUTO_SEED=true，正在执行初始化种子数据..."
-  npx prisma db seed
+  node prisma/seed.cjs
 fi
 
 echo "[entrypoint] 启动 QUT-Hub 服务..."
