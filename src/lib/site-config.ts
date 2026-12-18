@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { getStorageAdapter } from "./storage";
 
 export interface QuotaConfig {
   dailyDownloadLimit: number;
@@ -187,6 +188,20 @@ export async function updateDonationConfig(
       description: "打赏码、爱发电外链及月度账单透明公示",
     },
   });
+
+  const prefix = "/api/public-assets/donation/";
+  const nextUrls = new Set([next.wechatQrUrl, next.alipayQrUrl]);
+  const storage = getStorageAdapter();
+  for (const oldUrl of [current.wechatQrUrl, current.alipayQrUrl]) {
+    if (oldUrl.startsWith(prefix) && !nextUrls.has(oldUrl)) {
+      const fileName = oldUrl.slice(prefix.length);
+      if (/^[a-zA-Z0-9._-]+$/.test(fileName)) {
+        await storage
+          .deleteObject(`public-assets/donation/${fileName}`)
+          .catch(() => null);
+      }
+    }
+  }
 
   return next;
 }

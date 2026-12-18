@@ -9,25 +9,14 @@ import type {
 } from "@prisma/client";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-
-const VALID_SEMESTERS = new Set<string>(["FIRST", "SECOND", "ANY"]);
-const VALID_RESOURCE_TYPES = new Set<string>([
-  "FINAL_EXAM",
-  "FINAL_RECALL",
-  "MIDTERM_EXAM",
-  "MOCK_EXAM",
-  "REVIEW_NOTES",
-  "LAB_REPORT",
-  "SLIDES",
-]);
-const VALID_ANSWER_TYPES = new Set<string>(["NONE", "STUDENT", "OFFICIAL"]);
-const VALID_PAPER_TYPES = new Set<string>(["A", "B", "GENERAL"]);
-const VALID_EXAM_MODES = new Set<string>([
-  "CLOSED_BOOK",
-  "OPEN_BOOK",
-  "COMPUTER",
-  "NOT_APPLICABLE",
-]);
+import {
+  VALID_ANSWER_TYPES,
+  VALID_EXAM_MODES,
+  VALID_PAPER_TYPES,
+  VALID_RESOURCE_TYPES,
+  VALID_SEMESTERS,
+} from "@/lib/resource-labels";
+import { getStorageAdapter } from "@/lib/storage";
 
 export async function POST(
   request: NextRequest,
@@ -71,6 +60,8 @@ export async function POST(
 
   const meta = body.metadata || {};
   const nextData: {
+    schoolId?: string;
+    campusId?: string | null;
     courseId?: string;
     title?: string;
     academicYear?: string;
@@ -122,12 +113,14 @@ export async function POST(
   if (typeof meta.courseId === "string" && meta.courseId !== existing.courseId) {
     const targetCourse = await prisma.course.findUnique({
       where: { id: meta.courseId },
-      select: { id: true },
+      select: { id: true, schoolId: true, campusId: true },
     });
     if (!targetCourse) {
       return NextResponse.json({ error: "目标课程不存在" }, { status: 400 });
     }
     nextData.courseId = targetCourse.id;
+    nextData.schoolId = targetCourse.schoolId;
+    nextData.campusId = targetCourse.campusId;
   }
 
   const targetCourseId = nextData.courseId || existing.courseId;
@@ -179,6 +172,7 @@ export async function POST(
       data: {
         ...nextData,
         status: "REJECTED",
+        previewPdfKey: null,
       },
     });
 
@@ -194,6 +188,15 @@ export async function POST(
 
     return resource;
   });
+
+  if (body.action === "REJECT") {
+    const storage = getStorageAdapter();
+    const keysToDelete = new Set<string>([existing.storageKey]);
+    if (existing.previewPdfKey) keysToDelete.add(existing.previewPdfKey);
+    await Promise.all(
+      Array.from(keysToDelete).map((k) => storage.deleteObject(k).catch(() => null))
+    );
+  }
 
   revalidateTag("catalog");
 

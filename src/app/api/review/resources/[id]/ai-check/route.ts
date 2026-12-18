@@ -69,10 +69,16 @@ export async function POST(
     );
   }
 
-  await prisma.resource.update({
-    where: { id: resource.id },
+  const locked = await prisma.resource.updateMany({
+    where: { id: resource.id, status: "PENDING" },
     data: { status: "AI_REVIEWING" },
   });
+  if (locked.count === 0) {
+    return NextResponse.json(
+      { error: "该资料正在执行 AI 初审或状态已变更，请勿重复提交" },
+      { status: 409 }
+    );
+  }
 
   try {
     const fileBuffer = await storage.getObject(targetKey);

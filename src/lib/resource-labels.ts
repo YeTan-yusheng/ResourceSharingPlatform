@@ -33,6 +33,26 @@ export const EXAM_MODE_LABELS = {
   NOT_APPLICABLE: "非考试资料",
 } as const;
 
+export const VALID_SEMESTERS = new Set<string>(Object.keys(SEMESTER_LABELS));
+export const VALID_RESOURCE_TYPES = new Set<string>(
+  Object.keys(RESOURCE_TYPE_LABELS)
+);
+export const VALID_ANSWER_TYPES = new Set<string>(
+  Object.keys(ANSWER_TYPE_LABELS)
+);
+export const VALID_PAPER_TYPES = new Set<string>(
+  Object.keys(PAPER_TYPE_LABELS)
+);
+export const VALID_EXAM_MODES = new Set<string>(Object.keys(EXAM_MODE_LABELS));
+
+export const ALLOWED_ANNOTATION_COLORS = [
+  "#f59e0b",
+  "#10b981",
+  "#3b82f6",
+  "#ec4899",
+  "#8b5cf6",
+] as const;
+
 export const SEMESTER_OPTIONS = [
   { value: "FIRST", label: SEMESTER_LABELS.FIRST },
   { value: "SECOND", label: SEMESTER_LABELS.SECOND },

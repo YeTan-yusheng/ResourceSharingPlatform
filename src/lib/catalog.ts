@@ -6,6 +6,11 @@ import type {
   Semester,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  VALID_ANSWER_TYPES,
+  VALID_RESOURCE_TYPES,
+  VALID_SEMESTERS,
+} from "@/lib/resource-labels";
 
 export interface CatalogCourse {
   id: string;
@@ -70,14 +75,12 @@ async function fetchCatalogDataUncached(): Promise<{
       select: { academicYear: true },
       orderBy: { academicYear: "desc" },
     }),
-    prisma.resource.findMany({
+    prisma.resource.groupBy({
+      by: ["courseId"],
       where: { status: "PUBLISHED" },
-      select: {
+      _sum: {
         viewCount: true,
         downloadCount: true,
-        course: {
-          select: { id: true, name: true, aliases: true },
-        },
       },
     }),
   ]);
@@ -120,27 +123,26 @@ async function fetchCatalogDataUncached(): Promise<{
     })),
   }));
 
-  // 基于已发布资料的浏览/下载热度动态生成热搜词（取课程首简称或课程名，去重前 6 个）
-  const heatMap = new Map<string, { label: string; score: number }>();
-  for (const row of publishedStats) {
-    const label = row.course.aliases[0] || row.course.name;
-    const prev = heatMap.get(row.course.id);
-    const score = row.viewCount + row.downloadCount * 2;
-    heatMap.set(row.course.id, {
-      label,
-      score: (prev?.score ?? 0) + score,
-    });
+  // 基于已发布资料的浏览/下载热度聚合热搜词（取课程首简称或课程名，去重前 6 个）
+  const courseLabelById = new Map<string, string>();
+  for (const s of schools) {
+    for (const c of s.courses) {
+      courseLabelById.set(c.id, c.aliases[0] || c.name);
+    }
   }
 
   const hotSearches: string[] = [];
   const seenLabels = new Set<string>();
-  const sortedHot = Array.from(heatMap.values()).sort(
-    (a, b) => b.score - a.score
-  );
+  const sortedHot = [...publishedStats].sort((a, b) => {
+    const scoreA = (a._sum.viewCount ?? 0) + (a._sum.downloadCount ?? 0) * 2;
+    const scoreB = (b._sum.viewCount ?? 0) + (b._sum.downloadCount ?? 0) * 2;
+    return scoreB - scoreA;
+  });
   for (const item of sortedHot) {
-    if (!seenLabels.has(item.label)) {
-      seenLabels.add(item.label);
-      hotSearches.push(item.label);
+    const label = courseLabelById.get(item.courseId);
+    if (label && !seenLabels.has(label)) {
+      seenLabels.add(label);
+      hotSearches.push(label);
       if (hotSearches.length >= 6) break;
     }
   }
@@ -187,18 +189,6 @@ export interface ResourceQueryFilters {
   page?: number;
   pageSize?: number;
 }
-
-const VALID_SEMESTERS = new Set<string>(["FIRST", "SECOND", "ANY"]);
-const VALID_RESOURCE_TYPES = new Set<string>([
-  "FINAL_EXAM",
-  "FINAL_RECALL",
-  "MIDTERM_EXAM",
-  "MOCK_EXAM",
-  "REVIEW_NOTES",
-  "LAB_REPORT",
-  "SLIDES",
-]);
-const VALID_ANSWER_TYPES = new Set<string>(["NONE", "STUDENT", "OFFICIAL"]);
 
 export async function queryPublishedResources(filters: ResourceQueryFilters) {
   const page = Math.max(1, Number(filters.page) || 1);

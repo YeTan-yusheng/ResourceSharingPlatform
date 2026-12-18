@@ -28,26 +28,14 @@ import {
   type ImageInputItem,
 } from "@/lib/preview-converter";
 import { prisma } from "@/lib/prisma";
+import {
+  VALID_ANSWER_TYPES,
+  VALID_EXAM_MODES,
+  VALID_PAPER_TYPES,
+  VALID_RESOURCE_TYPES,
+  VALID_SEMESTERS,
+} from "@/lib/resource-labels";
 import { getStorageAdapter } from "@/lib/storage";
-
-const VALID_SEMESTERS = new Set<Semester>(["FIRST", "SECOND", "ANY"]);
-const VALID_RESOURCE_TYPES = new Set<ResourceType>([
-  "FINAL_EXAM",
-  "FINAL_RECALL",
-  "MIDTERM_EXAM",
-  "MOCK_EXAM",
-  "REVIEW_NOTES",
-  "LAB_REPORT",
-  "SLIDES",
-]);
-const VALID_ANSWER_TYPES = new Set<AnswerType>(["NONE", "STUDENT", "OFFICIAL"]);
-const VALID_PAPER_TYPES = new Set<PaperType>(["A", "B", "GENERAL"]);
-const VALID_EXAM_MODES = new Set<ExamMode>([
-  "CLOSED_BOOK",
-  "OPEN_BOOK",
-  "COMPUTER",
-  "NOT_APPLICABLE",
-]);
 
 function readFormString(form: FormData, key: string): string {
   const val = form.get(key);

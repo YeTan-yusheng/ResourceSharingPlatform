@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, getUserDailyQuota } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
+  }
+
+  if (request.nextUrl.searchParams.get("lite") === "1") {
+    return NextResponse.json({ user });
   }
 
   const quota = await getUserDailyQuota(

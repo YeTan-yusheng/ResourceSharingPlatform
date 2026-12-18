@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -44,9 +44,17 @@ export function SideDrawer() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<DrawerUser | null>(null);
+  const needsRefreshRef = useRef(true);
 
   useEffect(() => {
     setOpen(false);
+    if (
+      pathname.startsWith("/login") ||
+      pathname.startsWith("/register") ||
+      pathname.startsWith("/me")
+    ) {
+      needsRefreshRef.current = true;
+    }
   }, [pathname]);
 
   useEffect(() => {
@@ -55,16 +63,19 @@ export function SideDrawer() {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user?: DrawerUser } | null) => {
-        if (!cancelled) {
-          setUser(data?.user ?? null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      });
+    if (needsRefreshRef.current) {
+      fetch("/api/auth/me?lite=1", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { user?: DrawerUser } | null) => {
+          if (!cancelled) {
+            setUser(data?.user ?? null);
+            needsRefreshRef.current = false;
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setUser(null);
+        });
+    }
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
